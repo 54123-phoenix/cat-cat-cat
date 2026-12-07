@@ -155,23 +155,23 @@ export default function PublicCat() {
       </section>
 
       <section className="max-w-3xl mx-auto px-4 py-5 space-y-5">
-        <div className="grid grid-cols-3 gap-2">
-          <div className="rounded-xl bg-white border border-border p-3 text-center">
+        <div className="grid grid-cols-3 gap-2.5">
+          <div className="rounded-xl bg-surface-1 border border-border p-3 text-center">
             <p className="text-xs text-text-secondary">照片</p>
-            <p className="text-lg font-bold text-text">{cat.images?.length || 0}</p>
+            <p className="text-lg font-bold text-text tabular-nums">{cat.images?.length || 0}</p>
           </div>
-          <div className="rounded-xl bg-white border border-border p-3 text-center">
+          <div className="rounded-xl bg-surface-1 border border-border p-3 text-center">
             <p className="text-xs text-text-secondary">偶遇</p>
-            <p className="text-lg font-bold text-text">{sightings.length}</p>
+            <p className="text-lg font-bold text-text tabular-nums">{sightings.length}</p>
           </div>
-          <div className="rounded-xl bg-white border border-border p-3 text-center">
+          <div className="rounded-xl bg-surface-1 border border-border p-3 text-center">
             <p className="text-xs text-text-secondary">状态</p>
             <p className="text-lg font-bold text-text">{cat.neutered || '待补'}</p>
           </div>
         </div>
 
         {cat.quote && (
-          <blockquote className="rounded-xl border-l-4 border-primary bg-white px-4 py-3 text-sm text-text-secondary shadow-sm">
+          <blockquote className="rounded-xl border border-primary/20 bg-primary-light/60 px-4 py-3 text-sm text-text">
             “{cat.quote}”
           </blockquote>
         )}
@@ -179,7 +179,7 @@ export default function PublicCat() {
         {cat.story && (
           <section className="space-y-2">
             <h2 className="text-base font-bold text-text">它的故事</h2>
-            <p className="rounded-xl bg-white border border-border p-4 text-sm leading-7 text-text-secondary">
+            <p className="rounded-xl bg-surface-1 border border-border p-4 text-sm leading-7 text-text-secondary">
               {cat.story}
             </p>
           </section>
@@ -205,7 +205,7 @@ export default function PublicCat() {
           {sightings.length > 0 ? (
             <div className="space-y-2">
               {sightings.map((sighting) => (
-                <article key={sighting.id} className="rounded-xl bg-white border border-border p-3 flex gap-3">
+                <article key={sighting.id} className="rounded-xl bg-surface-1 border border-border p-3 flex gap-3">
                   <div className="w-10 h-10 rounded-xl bg-primary-light flex items-center justify-center shrink-0">
                     <PawPrint className="w-4 h-4 text-primary/60" />
                   </div>

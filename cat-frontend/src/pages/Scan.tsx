@@ -282,14 +282,14 @@ export default function Scan() {
       <PageHeader title="拍照识别" subtitle="先认识它，再留下一次偶遇" />
       <p aria-live="polite" aria-atomic="true" className="sr-only">{announcement}</p>
 
-      <div className="mx-auto max-w-2xl space-y-5 px-4 py-5">
-        <ol aria-label="识猫步骤" className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:gap-x-5 text-sm text-text-secondary">
+      <div className="mx-auto max-w-2xl space-y-5 py-2">
+        <ol aria-label="识猫步骤" className="grid grid-cols-3 gap-2 rounded-2xl border border-border bg-surface-1 p-3 text-sm text-text-secondary">
           {['选照片', '识别', '核对并提交'].map((label, index) => (
-            <li key={label} aria-current={currentStep === index ? 'step' : undefined} className={`inline-flex items-center gap-2 ${currentStep === index ? 'font-semibold text-primary' : ''}`}>
-              <span aria-hidden="true" className={`flex h-6 w-6 items-center justify-center rounded-full ${currentStep === index ? 'bg-primary-light' : 'bg-surface-3'}`}>
+            <li key={label} aria-current={currentStep === index ? 'step' : undefined} className={`flex items-center justify-center gap-2 rounded-xl px-2 py-1.5 ${currentStep === index ? 'bg-primary-light font-semibold text-primary' : ''}`}>
+              <span aria-hidden="true" className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${hasReceipt || currentStep > index ? 'bg-primary text-on-primary' : currentStep === index ? 'bg-primary text-on-primary' : 'bg-surface-3 text-text-secondary'}`}>
                 {hasReceipt || currentStep > index ? <Check className="h-3.5 w-3.5" /> : index + 1}
               </span>
-              {label}
+              <span className="truncate">{label}</span>
             </li>
           ))}
         </ol>
@@ -297,11 +297,13 @@ export default function Scan() {
         <section aria-label="猫咪照片" className="space-y-3">
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" aria-label="拍照或上传图片" className="hidden" onChange={onFileChange} />
           {phase === 'idle' ? (
-            <button ref={uploadButtonRef} type="button" onClick={() => fileRef.current?.click()} className="flex min-h-52 w-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-primary bg-primary-light px-5 py-8 text-center text-text transition-colors hover:bg-surface-2">
-              <Camera aria-hidden="true" className="h-9 w-9 text-primary" />
+            <button ref={uploadButtonRef} type="button" onClick={() => fileRef.current?.click()} className="group flex min-h-56 w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-primary/40 bg-primary-light/70 px-6 py-10 text-center text-text transition-all duration-200 hover:border-primary hover:bg-primary-light">
+              <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface-1 text-primary shadow-card transition-transform duration-200 group-hover:scale-105 motion-reduce:group-hover:scale-100">
+                <Camera aria-hidden="true" className="h-7 w-7" />
+              </span>
               <span className="text-base font-semibold">拍照或上传图片</span>
               <span className="text-sm text-text-secondary">选一张能看清猫咪面部和花纹的照片</span>
-              <span className="text-sm text-text-secondary">JPG、PNG、WebP，最大 10 MB</span>
+              <span className="rounded-full bg-surface-1/80 px-3 py-1 text-xs text-text-secondary">JPG、PNG、WebP，最大 10 MB</span>
             </button>
           ) : preview ? (
             <figure className="overflow-hidden rounded-2xl border border-border bg-surface-2">

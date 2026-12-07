@@ -224,7 +224,7 @@ export default function RouteStoryView({ timeSlot = 'anytime', onCheckIn, onView
               sharePath={`/routes?time_slot=${story.time_slot}`}
               slogan="校园猫路线"
             >
-              <button className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-bold text-stone-950 transition-colors hover:bg-amber-50 active:scale-[0.98]">
+              <button type="button" className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0E419C] transition-colors hover:bg-[#EFF4FC] active:scale-[0.98]">
                 分享印章
               </button>
             </ShareArtifact>

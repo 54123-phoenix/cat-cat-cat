@@ -5,16 +5,16 @@ import EmptyState from '../components/EmptyState'
 import { getLeaderboard, getStoredUser } from '../api'
 
 const TIER_GRADIENTS = [
-  'from-amber-700 to-amber-500',
-  'from-slate-400 to-slate-300',
-  'from-yellow-500 to-yellow-400',
-  'from-sky-500 to-sky-400',
-  'from-rose-500 to-rose-400',
-  'from-emerald-500 to-emerald-400',
-  'from-purple-500 to-purple-400',
-  'from-pink-100 to-pink-50',
-  'from-stone-700 to-stone-600',
-  'from-cyan-300 to-cyan-200',
+  'from-amber-700 to-amber-600',
+  'from-slate-600 to-slate-500',
+  'from-amber-600 to-yellow-600',
+  'from-sky-700 to-sky-600',
+  'from-rose-700 to-rose-600',
+  'from-emerald-700 to-emerald-600',
+  'from-[#0E419C] to-[#1D5BC6]',
+  'from-[#0B337B] to-[#0E419C]',
+  'from-slate-800 to-slate-700',
+  'from-teal-700 to-teal-600',
 ]
 
 const CATEGORIES = [
@@ -112,10 +112,10 @@ export default function League() {
               key={key}
               type="button"
               onClick={() => setCategory(key)}
-              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold border transition-colors ${
+              className={`shrink-0 inline-flex min-h-10 items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors ${
                 active
-                  ? 'bg-primary text-white border-primary'
-                  : 'bg-white text-text-secondary border-border'
+                  ? 'bg-primary text-on-primary border-primary'
+                  : 'bg-surface-1 text-text-secondary border-border hover:bg-surface-2'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />

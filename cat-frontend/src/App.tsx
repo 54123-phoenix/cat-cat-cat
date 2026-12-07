@@ -1,5 +1,5 @@
-import { useSyncExternalStore, Suspense, lazy, useState, useEffect } from 'react'
-import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
+import { useSyncExternalStore, Suspense, lazy } from 'react'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import Layout from './components/Layout'
 import Login from './pages/Login'
@@ -19,7 +19,6 @@ const queryClient = new QueryClient({
   },
 })
 
-const DailyCapsuleModal = lazy(() => import('./components/DailyCapsuleModal'))
 const Home = lazy(() => import('./pages/Home'))
 const Map = lazy(() => import('./pages/Map'))
 const Profile = lazy(() => import('./pages/Profile'))
@@ -74,33 +73,8 @@ export function updateUser(newUser: any) {
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const token = getToken()
-  const [showCapsule, setShowCapsule] = useState(false)
-  const navigate = useNavigate()
-  const location = useLocation()
-
-  useEffect(() => {
-    if (token && location.pathname === ROUTES.HOME) {
-      const t = setTimeout(() => setShowCapsule(true), 800)
-      return () => clearTimeout(t)
-    }
-    setShowCapsule(false)
-    return undefined
-  }, [token, location.pathname])
-
   if (!token) return <Navigate to="/login" replace />
-  return (
-    <>
-      {children}
-      {showCapsule && (
-        <Suspense fallback={null}>
-          <DailyCapsuleModal
-            onClose={() => setShowCapsule(false)}
-            onViewCat={(catId) => navigate(ROUTES.CAT_DETAIL.replace(':catId', String(catId)))}
-          />
-        </Suspense>
-      )}
-    </>
-  )
+  return <>{children}</>
 }
 
 export default function App() {

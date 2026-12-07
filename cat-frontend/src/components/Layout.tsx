@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
-import { Menu } from 'lucide-react'
+import { Menu, Bell } from 'lucide-react'
 import TabBar from './TabBar'
 import DesktopNav from './DesktopNav'
 import Sidebar from './Sidebar'
@@ -162,7 +162,14 @@ export default function Layout() {
           <AppHeading className="ui-section-title truncate text-text">{getTitle()}</AppHeading>
         </div>
 
-        <div className="w-11 shrink-0" aria-hidden="true" />
+        <button
+          type="button"
+          onClick={() => navigate('/notifications')}
+          className="icon-button shrink-0"
+          aria-label="通知中心"
+        >
+          <Bell className="h-5 w-5 text-text-secondary" aria-hidden="true" />
+        </button>
       </header>
 
       {/* Main content */}

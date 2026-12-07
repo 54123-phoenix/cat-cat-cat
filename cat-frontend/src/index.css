@@ -358,12 +358,12 @@
     cursor: pointer;
     border: none;
     background: var(--color-primary);
-    color: white;
+    color: var(--color-on-primary);
     box-shadow:
       0 2px 4px color-mix(in srgb, var(--color-primary) 20%, transparent),
       0 4px 12px color-mix(in srgb, var(--color-primary) 15%, transparent),
       inset 0 1px 0 rgb(255 255 255 / 0.2);
-    transition: transform 0.12s ease, box-shadow 0.2s ease;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease-out;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
   }
@@ -1017,11 +1017,11 @@ time, input[type='number'] { font-variant-numeric: tabular-nums; }
 @media (min-width: 768px) { .app-main { padding: 28px 24px; } }
 @media (min-width: 1024px) {
   :root { --bottom-nav-height: 0px; }
-  .app-shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); max-width: 1160px; }
-  .desktop-rail { display: flex; flex-direction: column; align-self: start; position: sticky; top: 0; height: 100dvh; padding: 32px 20px; overflow-y: auto; }
+  .app-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); max-width: 1220px; }
+  .desktop-rail { display: flex; flex-direction: column; align-self: start; position: sticky; top: 0; height: 100dvh; padding: 28px 20px; overflow-y: auto; }
   .app-column { border-inline: 1px solid var(--color-border); }
-  .app-main { padding: 28px 32px 40px; }
-  .app-header { padding-inline: 28px; }
+  .app-main { padding: 28px 36px 44px; }
+  .app-header { padding-inline: 32px; }
   .mobile-nav { display: none; }
 }
 

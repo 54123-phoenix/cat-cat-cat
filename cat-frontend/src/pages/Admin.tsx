@@ -22,12 +22,11 @@ function formatDate(v) {
 }
 
 function Field({ label, name, value, onChange, textarea = false }) {
-  const cls = 'w-full rounded-2xl border-2 border-border bg-card px-3 py-2 text-sm text-text outline-none'
   return (
-    <label className="space-y-1">
-      <span className="block text-xs font-bold text-text-secondary">{label}</span>
-      {textarea ? <textarea name={name} value={value} onChange={onChange} rows={3} className={cls} />
-        : <input name={name} value={value} onChange={onChange} className={cls} />}
+    <label className="space-y-1.5 block">
+      <span className="block text-xs font-semibold text-text-secondary">{label}</span>
+      {textarea ? <textarea name={name} value={value} onChange={onChange} rows={3} className="ui-input" />
+        : <input name={name} value={value} onChange={onChange} className="ui-input" />}
     </label>
   )
 }

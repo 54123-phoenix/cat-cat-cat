@@ -61,43 +61,41 @@ export default function CatRoutes() {
   }
 
   return (
-    <div className="min-h-screen bg-warm-50">
+    <div className="space-y-5">
       <PageHeader title="寻猫路线" subtitle="按时间段推荐校园偶遇点" />
 
-      <div className="p-4 space-y-4">
-        <section className="overflow-hidden rounded-2xl bg-stone-950 text-white shadow-e3">
-          <div className="relative p-5">
-            <div className="absolute inset-0 bg-gradient-to-br from-primary/45 via-stone-900 to-stone-950" />
-            <div className="absolute -right-10 -top-12 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+      <div className="space-y-5">
+        <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#0E419C] via-[#0B3580] to-[#08255C] text-white shadow-e3">
+          <div className="relative p-5 sm:p-6">
             <div className="relative space-y-4">
               <div className="flex items-center justify-between gap-3">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/14 px-3 py-1.5 text-xs font-semibold text-white">
-                  <Sparkles className="h-3.5 w-3.5" />
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   今日校园寻猫路线
                 </span>
-                <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-primary">
+                <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#0E419C]">
                   {activeSlot.hint}
                 </span>
               </div>
 
               <div>
-                <p className="text-sm text-white/75">根据近 14 天偶遇热度，为你挑出最值得走的一段路。</p>
-                <h2 className="mt-2 text-3xl font-bold leading-tight">
+                <p className="text-sm text-white/80">根据近 14 天偶遇热度，为你挑出最值得走的一段路。</p>
+                <h2 className="mt-2 text-2xl sm:text-3xl font-bold leading-tight">
                   {leadStop ? `先去 ${leadStop.name} 看看` : '从一次偶遇开始生成路线'}
                 </h2>
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                <div className="rounded-xl bg-white/10 px-3 py-2">
-                  <p className="text-[11px] text-white/62">路线点</p>
-                  <p className="mt-1 text-lg font-bold">{stops.length || 0}</p>
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="rounded-xl bg-white/10 px-3 py-2.5 border border-white/10">
+                  <p className="text-xs text-white/75">路线点</p>
+                  <p className="mt-1 text-lg font-bold tabular-nums">{stops.length || 0}</p>
                 </div>
-                <div className="rounded-xl bg-white/10 px-3 py-2">
-                  <p className="text-[11px] text-white/62">偶遇记录</p>
-                  <p className="mt-1 text-lg font-bold">{totalSightings}</p>
+                <div className="rounded-xl bg-white/10 px-3 py-2.5 border border-white/10">
+                  <p className="text-xs text-white/75">偶遇记录</p>
+                  <p className="mt-1 text-lg font-bold tabular-nums">{totalSightings}</p>
                 </div>
-                <div className="rounded-xl bg-white/10 px-3 py-2">
-                  <p className="text-[11px] text-white/62">当前时段</p>
+                <div className="rounded-xl bg-white/10 px-3 py-2.5 border border-white/10">
+                  <p className="text-xs text-white/75">当前时段</p>
                   <p className="mt-1 text-lg font-bold">{activeSlot.label}</p>
                 </div>
               </div>
@@ -111,8 +109,8 @@ export default function CatRoutes() {
                 slogan="跟着线索去找校园猫"
                 accent="from-primary-light via-surface-0 to-primary-light"
               >
-                <button className="flex w-full items-center justify-center gap-2 rounded-full bg-white px-4 py-3 text-sm font-semibold text-stone-950 transition-colors hover:bg-blue-50 active:scale-[0.98]">
-                  <Share2 className="h-4 w-4" />
+                <button type="button" className="flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-[#0E419C] transition-colors hover:bg-[#EFF4FC] active:scale-[0.98]">
+                  <Share2 className="h-4 w-4" aria-hidden="true" />
                   生成路线分享卡
                 </button>
               </ShareArtifact>

@@ -178,7 +178,7 @@ export default function CatGachaCard({ onViewCat }: CatGachaCardProps) {
                 >
                   <button
                     type="button"
-                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2.5 text-sm font-bold text-stone-950 transition-colors hover:bg-blue-50 active:scale-[0.98]"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2.5 text-sm font-bold text-primary transition-colors hover:bg-primary-light active:scale-[0.98]"
                   >
                     <Gift className="h-4 w-4" />
                     分享猫签
@@ -192,7 +192,7 @@ export default function CatGachaCard({ onViewCat }: CatGachaCardProps) {
                 type="button"
                 onClick={handleDraw}
                 disabled={drawing}
-                className="btn-sweep flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-extrabold text-stone-950 transition-transform hover:bg-blue-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
+                className="btn-sweep flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-extrabold text-primary transition-transform hover:bg-primary-light active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {drawing ? <Loader2 className="h-4 w-4 animate-cat-spin motion-reduce:animate-none" /> : <Wand2 className="h-4 w-4" />}
                 {drawing ? '猫签滚动中' : '抽今日猫签'}

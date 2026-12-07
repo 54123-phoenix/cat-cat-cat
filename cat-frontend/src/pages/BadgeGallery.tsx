@@ -35,14 +35,14 @@ export default function BadgeGallery() {
   const total = badges.length
 
   return (
-    <div className="min-h-screen bg-warm-50">
+    <div className="space-y-5">
       <PageHeader
         title="勋章库"
         subtitle={loading ? '加载中…' : `已获得 ${earned}/${total}`}
       />
 
       {loading ? (
-        <div className="p-4 space-y-4">
+        <div className="space-y-4">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="space-y-2">
               <div className="h-5 w-24 skeleton" />
@@ -53,7 +53,7 @@ export default function BadgeGallery() {
           ))}
         </div>
       ) : (
-        <div className="p-4 space-y-6">
+        <div className="space-y-6">
           {Object.entries(grouped).map(([seriesKey, items]) => {
             const info = SERIES_LABEL[seriesKey] || { name: seriesKey, Icon: Medal }
             const SeriesIcon = info.Icon
@@ -65,7 +65,7 @@ export default function BadgeGallery() {
                   </span>
                   {info.name}
                 </h2>
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {items.map((badge) => {
                     const isEarned = badge.earned
                     const pct = badge.progress_total > 0
@@ -77,12 +77,12 @@ export default function BadgeGallery() {
                         key={badge.badge_key}
                         className={`rounded-2xl border p-4 flex items-center gap-4 transition-all ${
                           isEarned
-                            ? 'bg-gradient-to-r from-white to-primary-light/50 border-primary/20 shadow-e2'
-                            : 'bg-white border-border opacity-75'
+                            ? 'bg-primary-light/50 border-primary/25 shadow-card'
+                            : 'bg-surface-1 border-border opacity-80'
                         }`}
                       >
                         <div className={`w-16 h-16 rounded-2xl flex items-center justify-center shrink-0 ring-1 ${
-                          isEarned ? 'bg-white text-primary ring-primary/20' : 'bg-gray-50 text-gray-400 ring-border'
+                          isEarned ? 'bg-surface-1 text-primary ring-primary/20' : 'bg-surface-2 text-text-muted ring-border'
                         }`}>
                           <BadgeIcon series={badge.series || badge.type || badge.category || 'default'} size={54} />
                         </div>

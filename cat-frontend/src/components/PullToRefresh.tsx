@@ -64,7 +64,7 @@ export default function PullToRefresh({ onRefresh, children }) {
       >
         {state === 'refreshing' ? (
           <div className="flex items-center gap-2 text-primary">
-            <CatIcon className="animate-bounce" />
+            <CatIcon className="mascot-breathe" />
             <span className="text-xs font-medium">刷新中…</span>
           </div>
         ) : state === 'ready' ? (

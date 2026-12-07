@@ -1,13 +1,20 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { PawPrint } from 'lucide-react'
+import { Camera, BookOpen, Bot } from 'lucide-react'
 import { login, register, setToken } from '../api'
 import Logo from '../components/illustrations/Logo'
 import Wordmark from '../components/illustrations/Wordmark'
+import MascotCat from '../components/MascotCat'
+
+const HIGHLIGHTS = [
+  { icon: Camera, title: '拍照识猫 · 透明核对', desc: 'YOLO 检测与 DINOv3 特征检索，人工核对后再记录偶遇。' },
+  { icon: BookOpen, title: '数字档案 · 图鉴追踪', desc: '聚合校园猫档案、出没时段、照片墙与猫协健康记录。' },
+  { icon: Bot, title: '猫情报与校园地图', desc: '基于已审核观测回答寻猫路线与出没点位问题。' },
+]
 
 export default function Login({ onLogin }) {
   const navigate = useNavigate()
-  const [mode, setMode] = useState('login')
+  const [mode, setMode] = useState<'login' | 'register'>('login')
   const [form, setForm] = useState({ username: '', password: '', nickname: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -32,105 +39,155 @@ export default function Login({ onLogin }) {
     }
   }
 
-  const toggle = () => {
-    setMode(mode === 'login' ? 'register' : 'login')
+  const switchMode = (next: 'login' | 'register') => {
+    setMode(next)
     setError('')
   }
 
   return (
-    <div className="min-h-screen max-w-[480px] mx-auto bg-warm-50 flex flex-col">
-      {/* Hero section */}
-      <div className="bg-gradient-to-b from-primary to-primary-hover px-6 pb-16 pt-16 relative overflow-hidden">
-        <div className="absolute right-4 top-8 opacity-10">
-          <PawPrint className="w-32 h-32 text-white" />
-        </div>
-        <div className="relative z-10">
-          <div className="flex items-center gap-3">
-            <Logo size={64} />
-            <div className="text-on-primary">
-              <Wordmark size={28} className="block" />
-              <h1 className="text-3xl font-extrabold text-on-primary mt-1">猫猫社区</h1>
+    <div className="min-h-dvh bg-surface-2 flex items-center justify-center px-4 py-6 sm:px-6 lg:px-10">
+      <div className="w-full max-w-[460px] lg:max-w-5xl lg:grid lg:grid-cols-[1.08fr_0.92fr] overflow-hidden rounded-2xl border border-border bg-surface-1 shadow-e3">
+        {/* Brand showcase panel */}
+        <section className="relative overflow-hidden bg-gradient-to-br from-[#0E419C] via-[#0B3580] to-[#08255C] px-6 py-8 text-white sm:px-8 lg:flex lg:flex-col lg:justify-between lg:p-10">
+          <div className="relative z-10 space-y-6">
+            <div className="flex items-center gap-3.5">
+              <Logo size={54} />
+              <div className="min-w-0">
+                <Wordmark size={24} className="block" />
+                <h1 className="mt-1 text-2xl font-bold tracking-tight text-white lg:text-3xl">复旦猫猫社区</h1>
+              </div>
             </div>
-          </div>
-          <p className="text-on-primary text-sm mt-2 opacity-80">
-            {mode === 'login' ? '让每一只校园猫被看见' : '加入猫猫社区，开始记录'}
-          </p>
-        </div>
-      </div>
 
-      {/* Login card - overlaps hero */}
-      <div className="relative z-10 flex-1 px-4 -mt-8">
-        <div className="bg-card rounded-3xl p-6 shadow-lg space-y-5">
-          <div className="text-center space-y-1">
-            <h2 className="text-xl font-bold text-text">
-              {mode === 'login' ? '欢迎回来' : '注册新账号'}
-            </h2>
-            <p className="text-sm text-text-secondary">
-              {mode === 'login' ? '登录继续探索校园猫猫' : '创建账号加入猫猫社区'}
+            <p className="max-w-md text-sm leading-6 text-white/85 lg:text-base lg:leading-7">
+              {mode === 'login'
+                ? '校园猫猫的数字档案、偶遇记录与交流社区。让每一只校园猫被温柔看见。'
+                : '加入复旦猫猫社区，一起完善校园猫数字档案与偶遇地图。'}
             </p>
+
+            <ul className="hidden space-y-3.5 pt-2 lg:block">
+              {HIGHLIGHTS.map(({ icon: Icon, title, desc }) => (
+                <li key={title} className="flex items-start gap-3 rounded-xl border border-white/15 bg-white/10 px-4 py-3">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/15 text-white">
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-white">{title}</p>
+                    <p className="mt-0.5 text-xs leading-5 text-white/80">{desc}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
 
-          {error && (
-            <div role="alert" className="rounded-2xl border border-danger bg-card px-4 py-3 text-sm font-medium text-danger">
-              {error}
+          <div className="relative z-10 mt-6 hidden items-end justify-between border-t border-white/15 pt-5 lg:flex">
+            <p className="text-xs leading-5 text-white/75">
+              保持距离，温柔记录。<br />
+              复旦校园猫数字档案与社区
+            </p>
+            <MascotCat size={96} className="shrink-0 drop-shadow-md" />
+          </div>
+        </section>
+
+        {/* Auth form panel */}
+        <section className="flex flex-col justify-center bg-surface-1 p-6 sm:p-8 lg:p-10">
+          <div className="mx-auto w-full max-w-sm space-y-6">
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1 border border-border" role="tablist" aria-label="登录或注册">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'login'}
+                  onClick={() => switchMode('login')}
+                  className={`min-h-11 rounded-lg text-sm font-semibold transition-colors ${mode === 'login' ? 'bg-surface-1 text-primary shadow-card' : 'text-text-secondary hover:text-text'}`}
+                >
+                  账号登录
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'register'}
+                  onClick={() => switchMode('register')}
+                  className={`min-h-11 rounded-lg text-sm font-semibold transition-colors ${mode === 'register' ? 'bg-surface-1 text-primary shadow-card' : 'text-text-secondary hover:text-text'}`}
+                >
+                  注册账号
+                </button>
+              </div>
+
+              <div className="space-y-1">
+                <h2 className="text-xl font-bold text-text">
+                  {mode === 'login' ? '欢迎回来' : '创建新账号'}
+                </h2>
+                <p className="text-sm text-text-secondary">
+                  {mode === 'login' ? '登录后可拍照识猫、收藏图鉴与发帖交流' : '填写基础信息，立即加入校园猫友社区'}
+                </p>
+              </div>
             </div>
-          )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <label className="space-y-1 block">
-              <span className="block text-sm font-medium text-text-secondary">用户名</span>
-              <input
-                type="text"
-                value={form.username}
-                onChange={(e) => setForm({ ...form, username: e.target.value })}
-                className="ui-input"
-                required
-              />
-            </label>
+            {error && (
+              <div role="alert" className="rounded-xl border border-danger bg-danger/5 px-4 py-3 text-sm font-medium text-danger">
+                {error}
+              </div>
+            )}
 
-            <label className="space-y-1 block">
-              <span className="block text-sm font-medium text-text-secondary">密码</span>
-              <input
-                type="password"
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-                className="ui-input"
-                required
-              />
-            </label>
-
-            {mode === 'register' && (
-              <label className="space-y-1 block">
-                <span className="block text-sm font-medium text-text-secondary">昵称</span>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-medium text-text">用户名</span>
                 <input
                   type="text"
-                  value={form.nickname}
-                  onChange={(e) => setForm({ ...form, nickname: e.target.value })}
+                  autoComplete="username"
+                  placeholder="请输入用户名"
+                  value={form.username}
+                  onChange={(e) => setForm({ ...form, username: e.target.value })}
                   className="ui-input"
                   required
                 />
               </label>
-            )}
 
-            <button type="submit" disabled={loading} className="clay-btn w-full text-on-primary disabled:opacity-60">
-              {loading ? '处理中...' : mode === 'login' ? '登录' : '注册'}
-            </button>
-          </form>
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-medium text-text">密码</span>
+                <input
+                  type="password"
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  placeholder="请输入密码"
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  className="ui-input"
+                  required
+                />
+              </label>
 
-          <p className="text-center text-sm text-text-secondary">
-            {mode === 'login' ? '没有账号？' : '已有账号？'}
-            <button onClick={toggle} className="text-primary font-bold ml-1">
-              {mode === 'login' ? '去注册' : '去登录'}
-            </button>
-          </p>
+              {mode === 'register' && (
+                <label className="block space-y-1.5">
+                  <span className="block text-sm font-medium text-text">昵称</span>
+                  <input
+                    type="text"
+                    autoComplete="nickname"
+                    placeholder="希望猫友如何称呼你"
+                    value={form.nickname}
+                    onChange={(e) => setForm({ ...form, nickname: e.target.value })}
+                    className="ui-input"
+                    required
+                  />
+                </label>
+              )}
 
-          {import.meta.env.DEV && (
-            <div className="text-center text-xs text-text-secondary space-y-1 pt-2 border-t border-border">
-              <p>演示账号：demo（口令见后端 DEMO_PASSWORD 环境变量）</p>
-              <p>管理员：admin（口令见后端 ADMIN_PASSWORD 环境变量）</p>
-            </div>
-          )}
-        </div>
+              <button type="submit" disabled={loading} className="btn btn-primary w-full min-h-12 text-base font-semibold shadow-card hover:shadow-card-hover">
+                {loading ? '处理中…' : mode === 'login' ? '登录社区' : '完成注册'}
+              </button>
+            </form>
+
+            <p className="text-center text-sm text-text-secondary">
+              {mode === 'login' ? '还没有账号？' : '已有账号？'}
+              <button
+                type="button"
+                onClick={() => switchMode(mode === 'login' ? 'register' : 'login')}
+                className="ml-1 font-semibold text-primary hover:underline"
+              >
+                {mode === 'login' ? '去注册' : '去登录'}
+              </button>
+            </p>
+          </div>
+        </section>
       </div>
     </div>
   )

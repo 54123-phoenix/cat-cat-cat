@@ -2,24 +2,22 @@ import { useEffect, useState, useRef, useCallback } from 'react'
 import { useLiveData } from '../hooks/useLiveData'
 import { useNavigate } from 'react-router-dom'
 import AMapLoader from '@amap/amap-jsapi-loader'
-import { MapPin, Navigation, HelpCircle } from 'lucide-react'
+import { MapPin, Navigation, Camera, BookOpen, Compass, PawPrint } from 'lucide-react'
 import CatSpinner from '../components/CatSpinner'
-import CatMarker from '../components/illustrations/CatMarker'
-import { catMarkerString } from '../components/illustrations/CatMarker'
+import CatMarker, { catMarkerString } from '../components/illustrations/CatMarker'
 import SightingPulse from '../components/SightingPulse'
 import CampusMiniScene from '../components/CampusMiniScene'
 import ImageWithShimmer from '../components/ImageWithShimmer'
 import { getHeatmapData, getCats, getNearbyCats, getSightings } from '../api'
-import { campusCenter } from '../campusLocations'
+import { campusCenter, campusLocations } from '../campusLocations'
 
 declare const AMap: any
 
 const AMAP_KEY = import.meta.env.VITE_AMAP_KEY
-if (!AMAP_KEY) console.warn('VITE_AMAP_KEY 未设置，地图可能无法加载')
 
-const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
-// WGS-84 → GCJ-02
+// WGS-84 -> GCJ-02
 const PI = Math.PI
 const A = 6378245.0
 const EE = 0.006693421622965943
@@ -60,14 +58,16 @@ function wgs84ToGcj02(wgsLng, wgsLat) {
 export default function Map() {
   const { revision } = useLiveData()
   const navigate = useNavigate()
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-  const [showGeoModal, setShowGeoModal] = useState(true)
+  const [loading, setLoading] = useState(Boolean(AMAP_KEY))
+  const [error, setError] = useState<string | null>(AMAP_KEY ? null : '未配置高德地图 Key，已切换校园点位浏览模式')
+  const [showGeoModal, setShowGeoModal] = useState(false)
   const [geoLoading, setGeoLoading] = useState(false)
   const [days, setDays] = useState(0)
   const [mapReady, setMapReady] = useState(false)
-  const [nearbyCats, setNearbyCats] = useState([])
-  const [recentSightings, setRecentSightings] = useState([])
+  const [heatmapPoints, setHeatmapPoints] = useState<any[]>([])
+  const [allCats, setAllCats] = useState<any[]>([])
+  const [nearbyCats, setNearbyCats] = useState<any[]>([])
+  const [recentSightings, setRecentSightings] = useState<any[]>([])
   const [showMiniScene, setShowMiniScene] = useState(false)
   const mapRef = useRef(null)
   const mapInstanceRef = useRef(null)
@@ -85,6 +85,11 @@ export default function Map() {
   }, [])
 
   useEffect(() => {
+    if (!AMAP_KEY) {
+      setLoading(false)
+      setError('未配置高德地图 Key，已切换校园点位浏览模式')
+      return undefined
+    }
     let map = null
     setError(null)
     setLoading(true)
@@ -109,7 +114,7 @@ export default function Map() {
       })
       .catch((e) => {
         console.error('高德地图加载失败:', e)
-        setError('地图加载失败，请检查网络或 API Key 配置')
+        setError('地图暂时无法加载，已切换校园点位浏览模式')
       })
       .finally(() => setLoading(false))
 
@@ -117,6 +122,24 @@ export default function Map() {
       if (map) map.destroy()
     }
   }, [])
+
+  // Load campus heatmap, cats, nearby cats and recent sightings regardless of AMap availability
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([
+      getHeatmapData({ days, limit: 100 }).catch(() => []),
+      getCats().catch(() => []),
+      getNearbyCats(campusCenter[1], campusCenter[0], 8).catch(() => []),
+      getSightings({ limit: 5 }).catch(() => []),
+    ]).then(([heatmap, cats, nearby, sightings]) => {
+      if (cancelled) return
+      setHeatmapPoints(Array.isArray(heatmap) ? heatmap : [])
+      setAllCats(Array.isArray(cats) ? cats : [])
+      setNearbyCats(Array.isArray(nearby) ? nearby : [])
+      setRecentSightings(Array.isArray(sightings) ? sightings : [])
+    })
+    return () => { cancelled = true }
+  }, [days, revision])
 
   useEffect(() => {
     const map = mapInstanceRef.current
@@ -179,111 +202,273 @@ export default function Map() {
   useEffect(() => {
     const map = mapInstanceRef.current
     const AMap = AMapRef.current
-    if (!map || !AMap) return undefined
+    if (!map || !AMap || !mapReady) return undefined
 
-    let cancelled = false
-
-    async function loadMarkers() {
-      try {
-        const [heatmap, cats] = await Promise.all([
-          getHeatmapData({ days, limit: 100 }),
-          getCats().catch(() => []),
-        ])
-        if (cancelled) return
-
-        const catById = new globalThis.Map<number, any>()
-        for (const c of cats) {
-          if (c.id) catById.set(c.id, c)
-        }
-
-        if (clusterRef.current) {
-          clusterRef.current.setMap(null)
-          clusterRef.current = null
-        }
-        catMarkersRef.current.forEach((m) => map.remove(m))
-        catMarkersRef.current = []
-
-        const markers = []
-        for (const point of heatmap) {
-          if (!point.latitude || !point.longitude) continue
-          const cat = point.cat_id ? catById.get(point.cat_id) : null
-          const catId = point.cat_id || cat?.id
-          const markerContent = document.createElement('div')
-          markerContent.innerHTML = `<div style="width:46px;height:52px;cursor:pointer;filter:drop-shadow(0 6px 10px rgba(11,51,123,0.28))">${catMarkerString(cat?.avatar || null, point.count)}</div>`
-
-          const marker = new AMap.Marker({
-            position: new AMap.LngLat(point.longitude, point.latitude),
-            content: markerContent,
-            offset: new AMap.Pixel(-23, -48),
-            zIndex: 110,
-          })
-
-          const infoWindow = new AMap.InfoWindow({
-            content: `<div style="padding:6px 10px;font-size:14px;font-weight:600;">${escapeHtml(point.name)}${point.count ? ` · 目击 ${point.count} 次` : ''}</div>`,
-            offset: new AMap.Pixel(0, -20),
-          })
-
-          marker.on('click', () => {
-            infoWindow.open(map, marker.getPosition())
-            if (catId) {
-              setTimeout(() => navigate(`/cats/${catId}`), 600)
-            }
-          })
-
-          markers.push(marker)
-          catMarkersRef.current.push(marker)
-        }
-
-        if (markers.length > 0 && AMap.MarkerCluster) {
-          clusterRef.current = new AMap.MarkerCluster(map, markers, {
-            gridSize: 60,
-            maxZoom: 16,
-          })
-        } else {
-          map.add(markers)
-        }
-      } catch (e) {
-        console.error('加载热力数据失败:', e)
-      }
+    const catById = new globalThis.Map<number, any>()
+    for (const c of allCats) {
+      if (c.id) catById.set(c.id, c)
     }
 
-    loadMarkers()
-    
-    // Fetch nearby cats for bottom sheet
-    getNearbyCats(campusCenter[1], campusCenter[0], 8).then((cats) => {
-      if (!cancelled) setNearbyCats(cats)
-    })
+    if (clusterRef.current) {
+      clusterRef.current.setMap(null)
+      clusterRef.current = null
+    }
+    catMarkersRef.current.forEach((m) => map.remove(m))
+    catMarkersRef.current = []
 
-    // Fetch recent sightings for pulse
-    getSightings({ limit: 5 }).then((data) => {
-      if (!cancelled && Array.isArray(data)) setRecentSightings(data)
-    }).catch(() => {})
+    const markers = []
+    for (const point of heatmapPoints) {
+      if (!point.latitude || !point.longitude) continue
+      const cat = point.cat_id ? catById.get(point.cat_id) : null
+      const catId = point.cat_id || cat?.id
+      const markerContent = document.createElement('div')
+      markerContent.innerHTML = `<div style="width:46px;height:52px;cursor:pointer;filter:drop-shadow(0 6px 10px rgba(11,51,123,0.28))">${catMarkerString(cat?.avatar || null, point.count)}</div>`
+
+      const marker = new AMap.Marker({
+        position: new AMap.LngLat(point.longitude, point.latitude),
+        content: markerContent,
+        offset: new AMap.Pixel(-23, -48),
+        zIndex: 110,
+      })
+
+      const infoWindow = new AMap.InfoWindow({
+        content: `<div style="padding:6px 10px;font-size:14px;font-weight:600;">${escapeHtml(point.name)}${point.count ? ` · 目击 ${point.count} 次` : ''}</div>`,
+        offset: new AMap.Pixel(0, -20),
+      })
+
+      marker.on('click', () => {
+        infoWindow.open(map, marker.getPosition())
+        if (catId) {
+          setTimeout(() => navigate(`/cats/${catId}`), 600)
+        }
+      })
+
+      markers.push(marker)
+      catMarkersRef.current.push(marker)
+    }
+
+    if (markers.length > 0 && AMap.MarkerCluster) {
+      clusterRef.current = new AMap.MarkerCluster(map, markers, {
+        gridSize: 60,
+        maxZoom: 16,
+      })
+    } else if (markers.length > 0) {
+      map.add(markers)
+    }
 
     return () => {
-      cancelled = true
-      if (map) {
-        if (clusterRef.current) {
-          clusterRef.current.setMap(null)
-          clusterRef.current = null
-        }
-        catMarkersRef.current.forEach((m) => map.remove(m))
-        catMarkersRef.current = []
+      if (clusterRef.current) {
+        clusterRef.current.setMap(null)
+        clusterRef.current = null
       }
+      catMarkersRef.current.forEach((m) => map.remove(m))
+      catMarkersRef.current = []
     }
-  }, [days, navigate, mapReady, revision])
+  }, [heatmapPoints, allCats, navigate, mapReady])
 
-  // Shell spacing includes the responsive main padding and the column's final 16px.
+  const catById = new globalThis.Map<number, any>()
+  for (const c of allCats) {
+    if (c.id) catById.set(c.id, c)
+  }
+  const normalizedNearby = nearbyCats
+    .map((c) => {
+      const id = c.cat_id ?? c.id
+      const full = id ? catById.get(id) : null
+      return {
+        id,
+        name: c.cat_name ?? c.name ?? full?.name ?? '校园猫猫',
+        avatar: c.cat_avatar ?? c.avatar ?? full?.avatar ?? null,
+        color: c.color ?? full?.color ?? null,
+        location: full?.location ?? c.location ?? (Number.isFinite(c.distance_km) ? `距校园中心 ${Math.round(c.distance_km * 1000)}m` : '复旦校园'),
+      }
+    })
+    .filter((c) => Boolean(c.id))
+  const sceneCats = (normalizedNearby.length > 0 ? normalizedNearby : allCats.map((c) => ({
+    id: c.id,
+    name: c.name,
+    avatar: c.avatar,
+    color: c.color,
+    location: c.location || '复旦校园',
+  }))).slice(0, 6)
+
+  // Offline / no-AMap-key interactive campus points fallback
+  if (error && !loading) {
+    return (
+      <div className="space-y-6">
+        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface-1 p-5">
+          <div className="min-w-0 space-y-1">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-primary-light px-2.5 py-0.5 text-xs font-semibold text-primary">
+              <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+              校园点位视图
+            </div>
+            <h2 className="ui-section-title text-text">复旦校园猫猫出没点位</h2>
+            <p className="text-sm text-text-secondary">{error}，以下展示已审核偶遇热度与校园常驻点。</p>
+          </div>
+          <div className="flex gap-1 rounded-full border border-border bg-surface-2 p-1">
+            {[
+              { label: '24小时', value: 1 },
+              { label: '7天', value: 7 },
+              { label: '全部', value: 0 },
+            ].map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setDays(opt.value)}
+                className={`min-h-10 rounded-full px-3.5 text-sm font-medium transition-colors ${
+                  days === opt.value
+                    ? 'bg-primary text-on-primary'
+                    : 'text-text-secondary hover:text-text'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </header>
+
+        {sceneCats.length > 0 && (
+          <section aria-label="校园活跃猫咪" className="rounded-2xl border border-border bg-surface-1 p-5 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="ui-section-title">校园活跃猫咪</h3>
+              <span className="text-xs font-medium text-text-muted tabular-nums">活跃点位 {heatmapPoints.length} 处</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {sceneCats.map((c, idx) => (
+                <button
+                  key={`${c.id ?? 'cat'}-${idx}`}
+                  type="button"
+                  onClick={() => navigate('/cats/' + c.id)}
+                  className="group flex items-center gap-3 rounded-xl border border-border bg-surface-2/60 p-2.5 text-left transition-all hover:border-primary/35 hover:bg-primary-light/40"
+                >
+                  <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-surface-2">
+                    {c.avatar ? (
+                      <ImageWithShimmer src={c.avatar} alt={c.name} loading="lazy" className="h-full w-full transition-transform duration-300 group-hover:scale-105" compact />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-primary"><PawPrint className="h-5 w-5" /></div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-text">{c.name}</p>
+                    <p className="mt-0.5 truncate text-xs text-text-secondary">{c.location || '复旦校园'}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section aria-labelledby="map-hotspots-title" className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 id="map-hotspots-title" className="ui-section-title">近期偶遇点位</h3>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => navigate('/collection')} className="btn btn-ghost min-h-10 gap-1.5 text-xs">
+                <BookOpen className="h-4 w-4" aria-hidden="true" />浏览图鉴
+              </button>
+              <button type="button" onClick={() => navigate('/scan')} className="btn btn-primary min-h-10 gap-1.5 text-xs">
+                <Camera className="h-4 w-4" aria-hidden="true" />记录偶遇
+              </button>
+            </div>
+          </div>
+
+          {heatmapPoints.length > 0 ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {heatmapPoints.slice(0, 8).map((point, idx) => {
+                const cat = point.cat_id ? catById.get(point.cat_id) : null
+                return (
+                  <button
+                    key={`${point.cat_id ?? 'pt'}-${idx}`}
+                    type="button"
+                    onClick={() => point.cat_id ? navigate(`/cats/${point.cat_id}`) : navigate(`/scan?point=${encodeURIComponent(point.name || '')}`)}
+                    className="flex items-center gap-3 rounded-2xl border border-border bg-surface-1 p-3.5 text-left transition-all hover:border-primary/35 hover:shadow-card"
+                  >
+                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-primary-light flex items-center justify-center">
+                      {cat?.avatar ? (
+                        <ImageWithShimmer src={cat.avatar} alt={point.name || cat.name} loading="lazy" className="h-full w-full" compact />
+                      ) : (
+                        <PawPrint className="h-5 w-5 text-primary" aria-hidden="true" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-text">{point.name || cat?.name || '校园偶遇点'}</p>
+                      <p className="mt-0.5 truncate text-xs text-text-secondary">
+                        {cat?.location || (point.latitude ? `${Number(point.latitude).toFixed(4)}, ${Number(point.longitude).toFixed(4)}` : '复旦校园')}
+                      </p>
+                    </div>
+                    {point.count != null && (
+                      <span className="shrink-0 rounded-full bg-primary-light px-2.5 py-1 text-xs font-semibold text-primary tabular-nums">
+                        {point.count} 次
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-3">
+              {campusLocations.map((loc) => (
+                <button
+                  key={loc.name}
+                  type="button"
+                  onClick={() => navigate(`/scan?point=${encodeURIComponent(loc.name)}&lat=${loc.latitude}&lng=${loc.longitude}`)}
+                  className="flex items-center gap-3 rounded-2xl border border-border bg-surface-1 p-4 text-left transition-all hover:border-primary/35 hover:bg-primary-light/40"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary">
+                    <MapPin className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-text">{loc.name}</p>
+                    <p className="mt-0.5 text-xs text-text-secondary">在此打卡偶遇</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {recentSightings.length > 0 && (
+          <section aria-label="最新偶遇动态" className="rounded-2xl border border-border bg-surface-1 p-5 space-y-3">
+            <h3 className="ui-section-title">最近公开偶遇</h3>
+            <div className="divide-y divide-border">
+              {recentSightings.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  disabled={!s.cat_id}
+                  onClick={() => navigate(`/cats/${s.cat_id}`)}
+                  className="flex w-full items-center gap-3 rounded-xl px-2 -mx-2 py-2.5 text-left transition-colors hover:bg-surface-2"
+                >
+                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-surface-2">
+                    {s.cat?.avatar || s.image_path ? (
+                      <ImageWithShimmer src={s.image_path || s.cat?.avatar} alt={s.cat?.name || '偶遇'} className="h-full w-full" compact />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-primary"><PawPrint className="h-4 w-4" /></div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-text">{s.cat?.name || s.cat_name || '校园猫猫'}</p>
+                    <p className="truncate text-xs text-text-secondary">{s.location_name || s.location || '校园某处'}</p>
+                  </div>
+                  {s.created_at && <time className="text-xs text-text-muted tabular-nums">{s.created_at.substring(5, 10)}</time>}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    )
+  }
+
+  // Interactive AMap container
   return (
     <div
-      className="relative isolate min-h-[360px] w-full overflow-hidden rounded-container border border-border [--map-shell-spacing:64px] md:[--map-shell-spacing:72px] lg:[--map-shell-spacing:84px]"
+      className="relative isolate min-h-[380px] w-full overflow-hidden rounded-container border border-border [--map-shell-spacing:64px] md:[--map-shell-spacing:72px] lg:[--map-shell-spacing:84px]"
       style={{ height: 'calc(100dvh - var(--app-header-height, 65px) - var(--bottom-nav-height, 76px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--map-shell-spacing))' }}
     >
-      {/* Map container - always rendered so ref is always available */}
       <div ref={mapRef} className="w-full h-full amap-container" />
 
-      {/* Time filter row */}
+      {/* Time filter & controls row */}
       <div className="absolute inset-x-3 top-3 z-40 flex flex-wrap items-start justify-between gap-2">
-      <div className="flex gap-1 rounded-full bg-surface-1 p-1 shadow-e2">
+        <div className="flex gap-1 rounded-full bg-surface-1 p-1 shadow-e2 border border-border">
           {[
             { label: '24小时', value: 1 },
             { label: '7天', value: 7 },
@@ -291,70 +476,72 @@ export default function Map() {
           ].map((opt) => (
             <button
               key={opt.value}
+              type="button"
               onClick={() => setDays(opt.value)}
               className={`min-h-11 px-3 py-1 rounded-full text-sm font-medium transition-colors ${
                 days === opt.value
                   ? 'bg-primary text-on-primary'
-                  : 'text-text-secondary hover:bg-gray-100'
+                  : 'text-text-secondary hover:bg-surface-2'
               }`}
             >
               {opt.label}
             </button>
           ))}
         </div>
-        <button
-          onClick={() => setShowMiniScene(s => !s)}
-        className="min-h-11 rounded-full bg-surface-1 px-3 py-1.5 text-sm font-medium text-text-secondary shadow-e2 hover:text-text"
-        >
-          🏫 {showMiniScene ? '收起' : '场景'}
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setShowGeoModal(true)}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-surface-1 px-3.5 py-1.5 text-sm font-medium text-text shadow-e2 hover:bg-primary-light hover:text-primary"
+          >
+            <Navigation className="h-4 w-4" aria-hidden="true" />
+            定位
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowMiniScene(s => !s)}
+            className="min-h-11 rounded-full border border-border bg-surface-1 px-3.5 py-1.5 text-sm font-medium text-text-secondary shadow-e2 hover:text-text"
+          >
+            {showMiniScene ? '收起场景' : '校园场景'}
+          </button>
+        </div>
       </div>
 
       {loading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-warm-50/80">
+        <div className="absolute inset-0 flex items-center justify-center bg-surface-0/85">
           <CatSpinner size={36} />
-        </div>
-      )}
-
-      {error && !loading && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-5 bg-surface-2 text-center">
-          <HelpCircle className="w-10 h-10 text-text-secondary" aria-hidden="true" />
-          <h2 className="text-lg font-semibold text-text">地图暂时无法显示</h2>
-          <p className="max-w-xs text-sm leading-6 text-text-secondary">你仍可以浏览校园猫猫的档案，或记录一次新的偶遇。</p>
-          <button onClick={() => navigate('/collection')} className="btn btn-primary">浏览猫猫图鉴</button>
-          <button onClick={() => navigate('/scan')} className="btn btn-ghost">拍照记录偶遇</button>
         </div>
       )}
 
       {showGeoModal && !error && !loading && (
         <div className="modal-overlay absolute inset-0 z-50 flex items-center justify-center p-4" onClick={handleSkipLocation}>
-          <div className="max-h-full w-full max-w-sm space-y-6 overflow-y-auto rounded-2xl bg-surface-1 p-6 text-center shadow-elevated" onClick={(e) => e.stopPropagation()}>
+          <div className="max-h-full w-full max-w-sm space-y-6 overflow-y-auto rounded-2xl border border-border bg-surface-1 p-6 text-center shadow-elevated" onClick={(e) => e.stopPropagation()}>
             <div className="w-16 h-16 mx-auto rounded-full bg-primary-light flex items-center justify-center">
               <MapPin className="w-8 h-8 text-primary" />
             </div>
             <div className="space-y-2">
-              <h2 className="text-2xl font-bold text-text">是否开启定位？</h2>
-              <p className="text-text-secondary">允许获取位置信息，可在地图上查看您的位置</p>
+              <h2 className="text-xl font-bold text-text">是否开启定位？</h2>
+              <p className="text-sm text-text-secondary">允许获取位置信息，可在地图上查看您的当前位置</p>
             </div>
-            <div className="flex flex-col gap-3">
-              <button onClick={handleAllowLocation} disabled={geoLoading} className="btn btn-primary w-full">
-                {geoLoading ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <Navigation className="w-5 h-5" />}
-                {geoLoading ? '定位中...' : '允许定位'}
+            <div className="flex flex-col gap-2.5">
+              <button type="button" onClick={handleAllowLocation} disabled={geoLoading} className="btn btn-primary w-full">
+                {geoLoading ? <div className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin" /> : <Navigation className="w-5 h-5" />}
+                {geoLoading ? '定位中…' : '允许定位'}
               </button>
-              <button onClick={handleSkipLocation} className="btn btn-ghost w-full">暂不开启</button>
+              <button type="button" onClick={handleSkipLocation} className="btn btn-ghost w-full">暂不开启</button>
             </div>
           </div>
         </div>
       )}
 
       {/* Bottom sheet - nearby cats */}
-      {nearbyCats.length > 0 && (
-        <div className="absolute bottom-0 left-0 right-0 z-40 bg-surface-1/95 backdrop-blur-md rounded-t-container shadow-e3 p-4">
+      {normalizedNearby.length > 0 && (
+        <div className="absolute bottom-0 left-0 right-0 z-40 bg-surface-1/95 backdrop-blur-md rounded-t-container border-t border-border shadow-e3 p-4">
           <div className="w-10 h-1 bg-border rounded-full mx-auto mb-3" />
           <h3 className="text-h3 font-bold text-text mb-3">附近猫咪</h3>
           <div className="flex gap-3 overflow-x-auto scrollbar-none -mx-4 px-4 pb-1">
-            {nearbyCats.map((cat, idx) => (
-              <button key={`${cat.id ?? 'cat'}-${idx}`} onClick={() => navigate('/cats/' + cat.id)} className="flex-shrink-0 w-20 text-center space-y-1">
+            {normalizedNearby.map((cat, idx) => (
+              <button key={`${cat.id ?? 'cat'}-${idx}`} type="button" onClick={() => navigate('/cats/' + cat.id)} className="flex-shrink-0 w-20 text-center space-y-1">
                 <div className="w-16 h-16 rounded-2xl bg-primary-light overflow-hidden mx-auto ring-2 ring-primary/20 shadow-e2">
                   {cat.avatar ? <ImageWithShimmer src={cat.avatar} alt={cat.name} loading="lazy" className="w-full h-full" compact /> :
                     <div className="w-full h-full flex items-center justify-center"><CatMarker size={40} /></div>}
@@ -367,10 +554,10 @@ export default function Map() {
         </div>
       )}
 
-      {showMiniScene && nearbyCats.length > 0 && (
+      {showMiniScene && sceneCats.length > 0 && (
         <div className="absolute top-28 left-3 right-3 z-40 animate-fade-in sm:top-20">
           <CampusMiniScene
-            cats={nearbyCats.slice(0, 5).map((c, i) => ({
+            cats={sceneCats.slice(0, 5).map((c, i) => ({
               id: c.id,
               name: c.name,
               avatar: c.avatar,
