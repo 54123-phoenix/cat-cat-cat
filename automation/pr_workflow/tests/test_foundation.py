@@ -329,6 +329,30 @@ class TestRedact(unittest.TestCase):
         self.assertEqual(matches[0].line_number, 7)
         self.assertNotIn("new_leaked_secret_value", matches[0].redacted_snippet)
 
+    def test_uri_with_parentheses_and_multiline_pem_and_equality_operators(self) -> None:
+        uri_line = "DATABASE_URL=postgres://admin:my(pass)word@db.internal:5432/catdb"
+        self.assertIn("[REDACTED:SENSITIVE_ENV_ASSIGNMENT]", redact_text(uri_line))
+        self.assertNotIn("my(pass)word", redact_text(uri_line))
+        self.assertEqual(len(scan_secrets(uri_line)), 1)
+
+        pem = (
+            "-----BEGIN RSA PRIVATE KEY-----\n"
+            "MIIEowIBAAKCAQEA0Z3VS5JJcds3xfn\n"
+            "-----END RSA PRIVATE KEY-----"
+        )
+        redacted_pem = redact_text(pem)
+        self.assertEqual(redacted_pem, "[REDACTED:PRIVATE_KEY]")
+        self.assertEqual(scan_secrets(redacted_pem), [])
+
+        for expr in (
+            'if token == "all":',
+            "if (secret === expected) {",
+            "if password != other:",
+            "const map = { api_key => value };",
+        ):
+            self.assertEqual(scan_secrets(expr), [])
+            self.assertEqual(redact_text(expr), expr)
+
 
 class TestCliAdapters(unittest.TestCase):
     def test_build_codex_command_workspace_write_and_read_only(self) -> None:
@@ -537,6 +561,67 @@ class TestCliAdapters(unittest.TestCase):
             self.assertEqual(len(p_args), 1)
             self.assertLess(len(p_args[0]), 500)
             self.assertIn(str(bundle_dir), seen_cmd)
+
+    def test_cli_adapters_catch_timeout_and_oserror(self) -> None:
+        def timeout_runner(cmd, **_kwargs):
+            raise subprocess.TimeoutExpired(
+                cmd=cmd,
+                timeout=10,
+                stderr=b"stderr JWT_SECRET=leak_on_timeout",
+            )
+
+        def oserror_runner(_cmd, **_kwargs):
+            raise OSError("binary launch failure ghp_secret1234567890")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            codex_timeout = run_codex_inspector(
+                prompt="Inspect",
+                worktree_dir=tmp,
+                codex_bin="codex.exe",
+                timeout=10,
+                runner=timeout_runner,
+            )
+            self.assertEqual(codex_timeout.returncode, -1)
+            self.assertIsNone(codex_timeout.output)
+            self.assertIn("timed out", codex_timeout.error or "")
+            self.assertNotIn("leak_on_timeout", codex_timeout.stderr)
+            self.assertIn("[REDACTED:SENSITIVE_ENV_ASSIGNMENT]", codex_timeout.stderr)
+
+            codex_oserr = run_codex_inspector(
+                prompt="Inspect",
+                worktree_dir=tmp,
+                codex_bin="codex.exe",
+                runner=oserror_runner,
+            )
+            self.assertEqual(codex_oserr.returncode, -1)
+            self.assertIsNone(codex_oserr.output)
+            self.assertNotIn("ghp_secret1234567890", codex_oserr.error or "")
+            self.assertIn("[REDACTED:GITHUB_TOKEN]", codex_oserr.error or "")
+
+            agy_timeout = run_antigravity_reviewer(
+                prompt="Review",
+                repo_root=tmp,
+                agy_bin="agy.EXE",
+                timeout=10,
+                runner=timeout_runner,
+            )
+            self.assertEqual(agy_timeout.returncode, -1)
+            self.assertIsNone(agy_timeout.output)
+            self.assertEqual(agy_timeout.status, "ERROR")
+            self.assertIn("timed out", agy_timeout.error or "")
+            self.assertNotIn("leak_on_timeout", agy_timeout.stderr)
+
+            agy_oserr = run_antigravity_reviewer(
+                prompt="Review",
+                repo_root=tmp,
+                agy_bin="agy.EXE",
+                runner=oserror_runner,
+            )
+            self.assertEqual(agy_oserr.returncode, -1)
+            self.assertIsNone(agy_oserr.output)
+            self.assertEqual(agy_oserr.status, "ERROR")
+            self.assertNotIn("ghp_secret1234567890", agy_oserr.error or "")
+            self.assertIn("[REDACTED:GITHUB_TOKEN]", agy_oserr.error or "")
 
 
 class TestGitHubOps(unittest.TestCase):

@@ -63,6 +63,14 @@ class AntigravityRunResult:
     bundle_path: str | None = None
 
 
+def _coerce_output_text(value: str | bytes | None) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace")
+    return value
+
+
 def _default_subprocess_run(
     cmd: Sequence[str],
     *,
@@ -264,12 +272,37 @@ def run_codex_inspector(
             effort=effort,
             sandbox=sandbox,
         )
-        proc = run_fn(
-            cmd,
-            input_text=redacted_prompt,
-            cwd=worktree_dir,
-            timeout=timeout,
-        )
+        try:
+            proc = run_fn(
+                cmd,
+                input_text=redacted_prompt,
+                cwd=worktree_dir,
+                timeout=timeout,
+            )
+        except subprocess.TimeoutExpired as exc:
+            err_msg = redact_text(
+                f"codex exec timed out after {timeout}s: {exc}"
+            )
+            return CodexRunResult(
+                command=tuple(cmd),
+                returncode=-1,
+                output=None,
+                raw_messages=(),
+                stderr=redact_text(_coerce_output_text(exc.stderr)),
+                error=err_msg,
+                usage=None,
+            )
+        except (subprocess.SubprocessError, OSError) as exc:
+            err_msg = redact_text(f"codex exec failed to execute: {exc}")
+            return CodexRunResult(
+                command=tuple(cmd),
+                returncode=-1,
+                output=None,
+                raw_messages=(),
+                stderr="",
+                error=err_msg,
+                usage=None,
+            )
 
     output, raw_messages, usage, parse_error = parse_codex_jsonl(proc.stdout or "")
     redacted_stderr = redact_text(proc.stderr or "")
@@ -469,11 +502,42 @@ def run_antigravity_reviewer(
             effort=effort,
             add_dirs=add_dirs,
         )
-        proc = run_fn(
-            cmd,
-            cwd=repo_root,
-            timeout=timeout,
-        )
+        try:
+            proc = run_fn(
+                cmd,
+                cwd=repo_root,
+                timeout=timeout,
+            )
+        except subprocess.TimeoutExpired as exc:
+            err_msg = redact_text(
+                f"agy.EXE timed out after {timeout}s: {exc}"
+            )
+            return AntigravityRunResult(
+                command=tuple(cmd),
+                returncode=-1,
+                output=None,
+                conversation_id=None,
+                status="ERROR",
+                raw_response="",
+                stderr=redact_text(_coerce_output_text(exc.stderr)),
+                error=err_msg,
+                usage=None,
+                bundle_path=created_bundle_path,
+            )
+        except (subprocess.SubprocessError, OSError) as exc:
+            err_msg = redact_text(f"agy.EXE failed to execute: {exc}")
+            return AntigravityRunResult(
+                command=tuple(cmd),
+                returncode=-1,
+                output=None,
+                conversation_id=None,
+                status="ERROR",
+                raw_response="",
+                stderr="",
+                error=err_msg,
+                usage=None,
+                bundle_path=created_bundle_path,
+            )
 
     output, conv_id, status, raw_resp, usage, parse_error = parse_antigravity_json(
         proc.stdout or ""

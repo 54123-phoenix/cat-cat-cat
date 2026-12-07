@@ -631,6 +631,59 @@ class TestMainReviewer(unittest.TestCase):
         self.assertEqual(decision2.verdict, "BLOCKED")
         self.assertFalse(decision2.passed)
 
+    def test_fail_closed_blocks_and_applies_github_state_when_agy_raises_timeout_or_runtime_error(
+        self,
+    ) -> None:
+        for exc_factory in (
+            lambda cmd: subprocess.TimeoutExpired(cmd=cmd, timeout=300),
+            lambda _cmd: RuntimeError(f"agy binary failed with {_FAKE_SK}"),
+        ):
+            gh_cmds: list[tuple[list[str], str | None]] = []
+
+            def raising_agy(cmd, *, cwd=None, timeout=300, _factory=exc_factory):
+                raise _factory(cmd)
+
+            def fake_gh(cmd, *, input_text=None, cwd=None, timeout=60):
+                gh_cmds.append((list(cmd), input_text))
+                return subprocess.CompletedProcess(cmd, 0, stdout="{}", stderr="")
+
+            decision = review_pr(
+                pr_context=self._low_risk_ctx(),
+                dry_run=False,
+                agy_bin="agy.EXE",
+                gh_bin="gh.exe",
+                agy_runner=raising_agy,
+                gh_runner=fake_gh,
+            )
+
+            self.assertEqual(decision.verdict, "BLOCKED")
+            self.assertFalse(decision.passed)
+            self.assertFalse(decision.merged)
+            self.assertTrue(decision.github_applied)
+            self.assertEqual(decision.applied_label, LABEL_BLOCKED)
+            self.assertEqual(decision.removed_label, LABEL_PASS)
+            self.assertEqual(decision.commit_status_state, "failure")
+            self.assertIsNotNone(decision.antigravity_error)
+            self.assertNotIn(_FAKE_SK, decision.antigravity_error or "")
+            self.assertNotIn(_FAKE_SK, decision.comment_body)
+            self.assertIn("<!-- main-reviewer:BLOCKED -->", decision.comment_body)
+            self.assertTrue(
+                any(
+                    cmd[1:3] == ["pr", "edit"]
+                    and "--add-label" in cmd
+                    and LABEL_BLOCKED in cmd
+                    for cmd, _ in gh_cmds
+                )
+            )
+            self.assertTrue(
+                any(
+                    cmd[1:3]
+                    == ["api", "repos/54123-phoenix/cat-cat-cat/statuses/deadbeef101"]
+                    and "state=failure" in cmd
+                    for cmd, _ in gh_cmds
+                )
+            )
+
 
 class TestOrchestratorAndCLI(unittest.TestCase):
     def test_cli_list_roles_json(self) -> None:

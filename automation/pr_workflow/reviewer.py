@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path, PurePosixPath
 import re
+import subprocess
 from typing import Any, Sequence
 
 from .cli_adapters import AntigravityRunResult, SubprocessRunner, run_antigravity_reviewer
@@ -463,23 +464,36 @@ def review_pr(
     pre_gate = evaluate_deterministic_pre_gate(ctx)
     prompt = build_reviewer_prompt(ctx, pre_gate)
 
-    agy_res: AntigravityRunResult = run_antigravity_reviewer(
-        prompt=prompt,
-        repo_root=root,
-        bundle_dir=bundle_dir,
-        agy_bin=agy_bin,
-        model=DEFAULT_ANTIGRAVITY_MODEL,
-        effort=DEFAULT_ANTIGRAVITY_EFFORT,
-        timeout=agy_timeout,
-        runner=agy_runner,
-    )
-
-    llm_output = agy_res.output
-    antigravity_error = agy_res.error
+    agy_res: AntigravityRunResult | None = None
+    llm_output: MainReviewOutput | None = None
+    antigravity_error: str | None = None
+    try:
+        agy_res = run_antigravity_reviewer(
+            prompt=prompt,
+            repo_root=root,
+            bundle_dir=bundle_dir,
+            agy_bin=agy_bin,
+            model=DEFAULT_ANTIGRAVITY_MODEL,
+            effort=DEFAULT_ANTIGRAVITY_EFFORT,
+            timeout=agy_timeout,
+            runner=agy_runner,
+        )
+        llm_output = agy_res.output
+        antigravity_error = agy_res.error
+        if agy_res.returncode != 0 and not antigravity_error:
+            antigravity_error = f"Antigravity exited with status {agy_res.returncode}"
+    except (subprocess.SubprocessError, OSError, RuntimeError) as exc:
+        antigravity_error = redact_text(
+            f"Antigravity reviewer failed ({type(exc).__name__}): {exc}"
+        )
+        llm_output = None
 
     # Fail-closed final reconciliation (R3)
     final_passed = bool(
         pre_gate.passed
+        and agy_res is not None
+        and agy_res.returncode == 0
+        and not antigravity_error
         and llm_output is not None
         and llm_output.verdict == "PASS"
         and llm_output.risk_level == "low"

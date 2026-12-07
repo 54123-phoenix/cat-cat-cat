@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.server
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
 import unittest
 
 import yaml
@@ -111,6 +113,171 @@ class TestGateTemplateAndDocs(unittest.TestCase):
 
         self.assertIn(LABEL_BLOCKED, raw_text)
         self.assertIn(LABEL_PASS, raw_text)
+        self.assertIn(STATUS_CONTEXT, raw_text)
+
+        step_env = parsed["jobs"]["main-reviewer-gate"]["steps"][0].get("env") or {}
+        self.assertIn("HEAD_SHA", step_env)
+        self.assertIn("GITHUB_REPOSITORY", step_env)
+        self.assertIn("GH_TOKEN", step_env)
+        self.assertIn("PR_LABELS_JSON", step_env)
+
+    def test_gate_template_head_sha_status_prevents_stale_approval(self) -> None:
+        parsed = yaml.safe_load(GATE_TEMPLATE_PATH.read_text(encoding="utf-8"))
+        gate_script = _extract_gate_python_script(parsed)
+        head_sha = "a1b2c3d4" * 5
+
+        responses: dict[str, tuple[int, object]] = {}
+        seen_auth_headers: list[str | None] = []
+
+        class MockGitHubHandler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args: object) -> None:
+                return
+
+            def do_GET(self) -> None:
+                seen_auth_headers.append(self.headers.get("Authorization"))
+                path = self.path.split("?", 1)[0]
+                code, body = responses.get(path, (404, {"message": "not found"}))
+                raw = json.dumps(body).encode("utf-8")
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), MockGitHubHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            api_url = f"http://127.0.0.1:{server.server_port}"
+            status_path = f"/repos/54123-phoenix/cat-cat-cat/commits/{head_sha}/statuses"
+
+            scenarios = [
+                (
+                    "fresh_success_on_head_sha",
+                    200,
+                    [
+                        {"context": "ci/build", "state": "pending"},
+                        {"context": STATUS_CONTEXT, "state": "success"},
+                    ],
+                    0,
+                    "PASSED",
+                ),
+                (
+                    "missing_status_on_new_head_sha",
+                    200,
+                    [{"context": "ci/build", "state": "success"}],
+                    1,
+                    "Blocking stale 'auto-reviewed-pass' label",
+                ),
+                (
+                    "empty_statuses_on_new_head_sha",
+                    200,
+                    [],
+                    1,
+                    "Blocking stale 'auto-reviewed-pass' label",
+                ),
+                (
+                    "latest_failure_overrides_older_success",
+                    200,
+                    [
+                        {"context": STATUS_CONTEXT, "state": "failure"},
+                        {"context": STATUS_CONTEXT, "state": "success"},
+                    ],
+                    1,
+                    "Blocking stale 'auto-reviewed-pass' label",
+                ),
+                (
+                    "pending_status_blocks",
+                    200,
+                    [{"context": STATUS_CONTEXT, "state": "pending"}],
+                    1,
+                    "Blocking stale 'auto-reviewed-pass' label",
+                ),
+                (
+                    "error_status_blocks",
+                    200,
+                    [{"context": STATUS_CONTEXT, "state": "error"}],
+                    1,
+                    "Blocking stale 'auto-reviewed-pass' label",
+                ),
+                (
+                    "api_error_fails_closed",
+                    500,
+                    {"message": "internal error"},
+                    1,
+                    "Fail-closed",
+                ),
+            ]
+
+            for name, http_code, payload, expected_rc, expected_text in scenarios:
+                with self.subTest(scenario=name):
+                    responses[status_path] = (http_code, payload)
+                    env = os.environ.copy()
+                    env["PR_NUMBER"] = "42"
+                    env["PR_LABELS_JSON"] = json.dumps([LABEL_PASS])
+                    env["HEAD_SHA"] = head_sha
+                    env["GITHUB_REPOSITORY"] = "54123-phoenix/cat-cat-cat"
+                    env["GITHUB_API_URL"] = api_url
+                    env["GH_TOKEN"] = "test-workflow-token"
+                    env.pop("PR_COMMIT_STATUS_STATE", None)
+
+                    proc = subprocess.run(
+                        [sys.executable, "-c", gate_script],
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        check=False,
+                    )
+                    self.assertEqual(
+                        proc.returncode,
+                        expected_rc,
+                        f"Scenario {name} failed: stdout={proc.stdout!r}, stderr={proc.stderr!r}",
+                    )
+                    self.assertIn(expected_text, proc.stdout)
+
+            self.assertTrue(
+                all((h or "").split(" ", 1) == ["Bearer", "test-workflow-token"] for h in seen_auth_headers)
+            )
+
+            # Partial env (HEAD_SHA without GITHUB_REPOSITORY) must fail closed.
+            env = os.environ.copy()
+            env["PR_NUMBER"] = "42"
+            env["PR_LABELS_JSON"] = json.dumps([LABEL_PASS])
+            env["HEAD_SHA"] = head_sha
+            env.pop("GITHUB_REPOSITORY", None)
+            env.pop("PR_COMMIT_STATUS_STATE", None)
+            proc = subprocess.run(
+                [sys.executable, "-c", gate_script],
+                env=env,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 1)
+            self.assertIn("Fail-closed", proc.stdout)
+
+            # Override env PR_COMMIT_STATUS_STATE also enforces success vs non-success.
+            for state, expected_rc in (("success", 0), ("failure", 1), ("pending", 1), ("missing", 1)):
+                with self.subTest(override_state=state):
+                    env = os.environ.copy()
+                    env["PR_NUMBER"] = "42"
+                    env["PR_LABELS_JSON"] = json.dumps([LABEL_PASS])
+                    env["HEAD_SHA"] = head_sha
+                    env["PR_COMMIT_STATUS_STATE"] = state
+                    proc = subprocess.run(
+                        [sys.executable, "-c", gate_script],
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        check=False,
+                    )
+                    self.assertEqual(proc.returncode, expected_rc)
+        finally:
+            server.shutdown()
+            server.server_close()
 
     def test_gate_template_label_decision_matrix(self) -> None:
         parsed = yaml.safe_load(GATE_TEMPLATE_PATH.read_text(encoding="utf-8"))

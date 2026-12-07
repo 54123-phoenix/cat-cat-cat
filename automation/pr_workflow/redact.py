@@ -39,6 +39,9 @@ _CODE_EXPR_PREFIXES = (
     "form.",
     "user.",
 )
+_FUNC_CALL_RE = re.compile(
+    r"^(?:[A-Za-z_][A-Za-z0-9_.]*\(.*\)|[A-Za-z_][A-Za-z0-9_.]*\([^)]*)$"
+)
 
 
 @dataclass(frozen=True)
@@ -83,8 +86,14 @@ def _is_non_empty_env_secret(match: re.Match[str]) -> bool:
         if not inner or inner.lower() in _BENIGN_ENV_VALUES:
             return False
         return True
-    # Ignore obvious unquoted code expressions (function calls, env lookups, member access)
-    if "(" in stripped or ")" in stripped:
+    # URI credentials (e.g. postgres://user:my(pass)word@host/db) are always secrets,
+    # even when the password contains parentheses or brackets.
+    if "://" in stripped:
+        return True
+    # Ignore obvious unquoted code expressions (function calls, grouped literals, env lookups)
+    if stripped.startswith(("(", "[", "{")):
+        return False
+    if _FUNC_CALL_RE.match(stripped):
         return False
     if any(lower.startswith(prefix) for prefix in _CODE_EXPR_PREFIXES):
         return False
@@ -104,7 +113,10 @@ def _replace_env_assignment(match: re.Match[str]) -> str:
 _RULES: tuple[_RedactionRule, ...] = (
     _RedactionRule(
         name="PRIVATE_KEY",
-        pattern=re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"),
+        pattern=re.compile(
+            r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"
+            r"(?:(?:(?!-----BEGIN )[\s\S])*?-----END [A-Z0-9 ]*PRIVATE KEY-----)?"
+        ),
         replacer=_replace_full("PRIVATE_KEY"),
     ),
     _RedactionRule(
@@ -134,7 +146,7 @@ _RULES: tuple[_RedactionRule, ...] = (
         pattern=re.compile(
             r"(?i)(\b(?:JWT_SECRET|ADMIN_PASSWORD|DEMO_PASSWORD|AGENT_API_KEY|"
             r"WECHAT_SECRET|DATABASE_URL|REDIS_URL|PASSWORD|SECRET|TOKEN|API_KEY)"
-            r"""\s*=\s*)(?!\[REDACTED:)("[^"\r\n]*"|'[^'\r\n]*'|[^\s#]+)"""
+            r"""\s*(?<![=!<>])=(?![=>])\s*)(?!\[REDACTED:)("[^"\r\n]*"|'[^'\r\n]*'|[^\s#]+)"""
         ),
         replacer=_replace_env_assignment,
         validator=_is_non_empty_env_secret,
