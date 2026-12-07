@@ -178,8 +178,8 @@ def load_snapshot(directory: Path, db, upload_root: Path, model_digest: str, pip
         if not (directory / 'manifest.json').is_file():
             raise ReferenceUnavailable('manifest_missing', 'Legacy or missing reference bundle; rebuild with a manifest')
         manifest_bytes = (directory / 'manifest.json').read_bytes()
-        if (expected_manifest_sha256 is not None
-                and hashlib.sha256(manifest_bytes).hexdigest() != expected_manifest_sha256):
+        manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
+        if expected_manifest_sha256 is not None and manifest_sha256 != expected_manifest_sha256:
             raise ReferenceUnavailable('pointer_manifest_mismatch', 'Loaded manifest differs from the publication pointer')
         manifest = Manifest.model_validate_json(manifest_bytes)
         timestamp = datetime.fromisoformat(manifest.created_at)
@@ -207,7 +207,7 @@ def load_snapshot(directory: Path, db, upload_root: Path, model_digest: str, pip
             raise ReferenceUnavailable('artifact_mismatch', 'Reference vector content hash does not match the manifest')
         # Content and current inputs are checked even on cache hits. No stat/TTL
         # shortcut may keep a deleted identity or overwritten photo searchable.
-        key = (hashlib.sha256(manifest_bytes).hexdigest(), catalog.revision, catalog.generation)
+        key = (manifest_sha256, catalog.revision, catalog.generation)
         with _snapshot_lock:
             cached = _snapshot_cache
         if cached and cached[0] == key:
