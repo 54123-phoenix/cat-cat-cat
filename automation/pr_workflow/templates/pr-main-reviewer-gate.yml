@@ -1,0 +1,63 @@
+name: Main Reviewer PR Gate
+
+on:
+  pull_request:
+    branches: [main]
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - labeled
+      - unlabeled
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: read
+
+jobs:
+  main-reviewer-gate:
+    name: Enforce Main Reviewer Tiered Gate (Human-Only Merge)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate Main Reviewer Label Gate (Fail-Closed)
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_LABELS_JSON: ${{ toJson(github.event.pull_request.labels.*.name) }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          pr_number = os.environ.get("PR_NUMBER", "unknown")
+          raw_labels = os.environ.get("PR_LABELS_JSON", "[]")
+          try:
+              labels = set(json.loads(raw_labels))
+          except json.JSONDecodeError as exc:
+              print(f"::error::Failed to parse PR #{pr_number} labels JSON: {exc}")
+              sys.exit(1)
+
+          print(f"PR #{pr_number} labels: {sorted(labels)}")
+
+          if "needs-human-approval" in labels:
+              print(
+                  "::error::PR is labeled 'needs-human-approval'. "
+                  "Blocked by Main Reviewer / security gate; explicit human approval is required."
+              )
+              sys.exit(1)
+
+          if "auto-reviewed-pass" in labels:
+              print(
+                  "Main Reviewer gate PASSED ('auto-reviewed-pass' present, "
+                  "'needs-human-approval' absent). Automated merging is disabled; "
+                  "final merge remains strictly manual for a human maintainer."
+              )
+              sys.exit(0)
+
+          print(
+              "::error::Missing Main Reviewer verdict label ('auto-reviewed-pass'). "
+              "Fail-closed while awaiting Main Reviewer (gemini-4-neon-high) evaluation."
+          )
+          sys.exit(1)
+          PY
