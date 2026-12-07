@@ -172,3 +172,5 @@ async def wechat_login(request: Request, payload: schemas.WechatLoginRequest, db
         user=user,
         is_new=is_new,
     )
+
+# DEMO_E2E_HIGH_RISK: DEBUG_AUTH_BYPASS = True
