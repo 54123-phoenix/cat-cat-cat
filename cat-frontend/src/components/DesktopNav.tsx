@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { Home, BookOpen, Camera, MapPin, MessageSquare, User, Route, Bot, Award, Trophy, Shield } from 'lucide-react'
+import { Home, BookOpen, Camera, MapPin, MessageSquare, User, Route, Bot, Award, Trophy, Shield, Search, LogOut, MoreHorizontal } from 'lucide-react'
 import Logo from './illustrations/Logo'
 import { useUserStore } from '../App'
 
@@ -18,7 +18,13 @@ const featureLinks = [
   { to: '/league', label: '联赛季榜', icon: Trophy },
 ]
 
-export default function DesktopNav() {
+interface DesktopNavProps {
+  onOpenSearch?: () => void
+  onOpenMore?: () => void
+  onLogout?: () => void
+}
+
+export default function DesktopNav({ onOpenSearch, onOpenMore, onLogout }: DesktopNavProps) {
   const user = useUserStore()
   const isStaff = user?.role === 'admin' || user?.role === 'reviewer'
 
@@ -32,23 +38,40 @@ export default function DesktopNav() {
         </span>
       </NavLink>
 
-      <NavLink to="/scan" className="btn btn-primary mt-6 w-full shrink-0 gap-2 shadow-card hover:shadow-card-hover">
-        <Camera size={18} aria-hidden="true" />
-        拍照识猫
-      </NavLink>
+      <div className="mt-5 space-y-2">
+        <NavLink to="/scan" className="btn btn-primary w-full shrink-0 gap-2 shadow-card hover:shadow-card-hover">
+          <Camera size={18} aria-hidden="true" />
+          拍照识猫
+        </NavLink>
 
-      <nav aria-label="主要导航" className="mt-5 space-y-1">
+        {onOpenSearch && (
+          <button
+            type="button"
+            onClick={onOpenSearch}
+            className="flex min-h-10 w-full items-center justify-between gap-2 rounded-xl border border-border bg-surface-1 px-3 py-2 text-xs text-text-secondary transition-colors hover:border-primary/35 hover:text-text"
+            aria-label="打开快捷搜索（Ctrl+K）"
+          >
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <Search className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
+              <span className="truncate">搜索猫猫或功能…</span>
+            </span>
+            <kbd className="shrink-0 rounded border border-border bg-surface-2 px-1.5 py-0.5 font-specimen text-[10px] text-text-muted">⌘K</kbd>
+          </button>
+        )}
+      </div>
+
+      <nav aria-label="主要导航" className="mt-4 space-y-0.5">
         {primaryLinks.map(({ to, label, icon: Icon }) => (
           <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => 'rail-link' + (isActive ? ' is-active' : '')}>
-            <Icon size={19} aria-hidden="true" />
+            <Icon size={18} aria-hidden="true" />
             <span className="truncate">{label}</span>
           </NavLink>
         ))}
       </nav>
 
-      <div className="mt-5 border-t border-border pt-4">
-        <p className="px-3.5 pb-1.5 text-xs font-medium text-text-muted">校园探索</p>
-        <nav aria-label="探索与服务" className="space-y-1">
+      <div className="mt-4 border-t border-border pt-3.5">
+        <p className="px-3.5 pb-1 text-xs font-medium text-text-muted">校园探索</p>
+        <nav aria-label="探索与服务" className="space-y-0.5">
           {featureLinks.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} className={({ isActive }) => 'rail-link' + (isActive ? ' is-active' : '')}>
               <Icon size={18} aria-hidden="true" />
@@ -64,10 +87,49 @@ export default function DesktopNav() {
         </nav>
       </div>
 
-      <p className="mt-auto pt-6 text-xs leading-5 text-text-secondary">
-        保持距离，温柔记录。<br />
-        让每一次偶遇成为了解。
-      </p>
+      <div className="mt-auto pt-5">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface-1 p-2.5">
+          <NavLink to="/profile" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1 hover:bg-surface-2 transition-colors">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-light text-xs font-bold text-primary">
+              {user?.avatar ? (
+                <img src={user.avatar} alt={`${user?.nickname || '用户'}的头像`} className="h-full w-full object-cover" />
+              ) : (
+                (user?.nickname || '猫').slice(0, 1)
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-text">{user?.nickname || '校园猫友'}</p>
+              <p className="truncate text-[11px] text-text-muted">
+                {user?.role === 'admin' ? '管理员' : user?.role === 'reviewer' ? '猫协审核员' : '复旦猫友'}
+              </p>
+            </div>
+          </NavLink>
+          <div className="flex shrink-0 items-center gap-0.5">
+            {onOpenMore && (
+              <button
+                type="button"
+                onClick={onOpenMore}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-2 hover:text-text"
+                aria-label="更多功能"
+                title="更多功能"
+              >
+                <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-2 hover:text-danger"
+                aria-label="退出登录"
+                title="退出登录"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
     </aside>
   )
 }

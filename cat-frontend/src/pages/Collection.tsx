@@ -101,7 +101,7 @@ export default function Collection() {
 
   return (
     <div className="min-w-0 space-y-5">
-      <header className="space-y-3 rounded-2xl border border-border bg-surface-1 p-5">
+      <header className="space-y-3 rounded-2xl tactile-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="ui-title">猫猫图鉴</h1>
@@ -110,7 +110,10 @@ export default function Collection() {
           {currentMilestone && <span className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-primary-light px-3.5 text-sm font-semibold text-primary"><Trophy className="h-4 w-4" aria-hidden="true" />{currentMilestone.emoji} {currentMilestone.label}</span>}
         </div>
         {metCount !== null && total !== null ? <div className="space-y-2">
-          <p className="text-sm text-text-secondary tabular-nums">当前图鉴已相遇 <strong className="text-text">{metCount}</strong> / {total} 只{nextMilestone && <span className="ml-2">· 再相遇 {nextMilestone.count - metCount} 只，点亮「{nextMilestone.label}」</span>}</p>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="text-sm text-text-secondary tabular-nums">当前图鉴已相遇 <strong className="text-text font-specimen">{metCount}</strong> / <span className="font-specimen">{total}</span> 只{nextMilestone && <span className="ml-2">· 再相遇 {nextMilestone.count - metCount} 只，点亮「{nextMilestone.label}」</span>}</p>
+            {total > 0 && <span className="font-specimen text-xs font-semibold text-primary">{Math.round((metCount / total) * 100)}%</span>}
+          </div>
           {total > 0 && <div role="progressbar" aria-label="当前图鉴相遇进度" aria-valuemin={0} aria-valuemax={total} aria-valuenow={metCount} className="h-2 max-w-md overflow-hidden rounded-full bg-surface-3"><div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${metCount / total * 100}%` }} /></div>}
         </div> : <p className="text-sm text-text-secondary">{loading.has('encounters') || loading.has('cats') ? '正在读取相遇进度…' : '相遇进度暂时无法读取。'}</p>}
       </header>
@@ -146,13 +149,20 @@ export default function Collection() {
         {filteredCats.map(cat => {
           const status = followedIds.has(cat.id) ? 'followed' : encounters === null ? 'unknown' : metIds.has(cat.id) ? 'met' : 'unmet'
           const rare = encounters !== null && isRareCat(cat, metIds)
-          return <button key={cat.id} type="button" onClick={() => navigate(`/cats/${cat.id}`)} aria-label={`查看${cat.name}的档案`} className="group min-w-0 overflow-hidden rounded-2xl border border-border bg-surface-1 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-card-hover motion-reduce:hover:translate-y-0 focus-visible:ring-2 focus-visible:ring-primary">
+          const code = Number.isFinite(Number(cat.id)) ? `#${String(cat.id).padStart(3, '0')}` : ''
+          return <button key={cat.id} type="button" onClick={() => navigate(`/cats/${cat.id}`)} aria-label={`查看${cat.name}的档案`} className="group min-w-0 overflow-hidden rounded-2xl tactile-card text-left hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-card-hover motion-reduce:hover:translate-y-0 focus-visible:ring-2 focus-visible:ring-primary">
             <div className="relative aspect-square overflow-hidden bg-surface-2">
               <ImageWithShimmer src={cat.avatar} alt={cat.name} loading="lazy" sizes="(min-width: 1024px) 260px, (min-width: 640px) 230px, 50vw" className="h-full w-full transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:group-hover:scale-100" compact />
-              {rare && <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-surface-1/90 px-2.5 py-0.5 text-xs font-semibold text-text shadow-card backdrop-blur-sm"><Star className="h-3 w-3 text-primary" aria-hidden="true" />趣味稀有</span>}
+              {rare && <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border border-border bg-surface-1 px-2.5 py-0.5 text-xs font-semibold text-text shadow-card"><Star className="h-3 w-3 text-primary" aria-hidden="true" />趣味稀有</span>}
               <div className="absolute bottom-2 right-2"><StatusPill status={status} /></div>
             </div>
-            <div className="p-3.5"><p className="truncate text-base font-semibold text-text">{cat.name}</p><p className="mt-0.5 truncate text-sm text-text-secondary">{cat.location || '地点待补充'}</p></div>
+            <div className="p-3.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="truncate text-base font-semibold text-text">{cat.name}</p>
+                {code && <span className="shrink-0 font-specimen text-[11px] text-text-muted">{code}</span>}
+              </div>
+              <p className="mt-0.5 truncate text-sm text-text-secondary">{cat.location || '地点待补充'}</p>
+            </div>
           </button>
         })}
       </div>}

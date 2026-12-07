@@ -1,10 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
-import { Menu, Bell } from 'lucide-react'
+import { Menu, Bell, Sun, Moon, Search } from 'lucide-react'
+import { applyTheme, getStoredTheme } from './ThemeSwitcher'
 import TabBar from './TabBar'
 import DesktopNav from './DesktopNav'
 import Sidebar from './Sidebar'
+import CommandPalette from './CommandPalette'
 import Toast, { toast } from './Toast'
 import CelebrationOverlay from './CelebrationOverlay'
 import { useEventStream, type StreamEvent } from '../hooks/useEventStream'
@@ -31,14 +33,19 @@ const routeTitles: Record<string, string> = {
   '/badges': '勋章墙',
 }
 
+// Routes that render their own prominent PageHeader or h1 hero; suppress duplicate desktop bar title.
+const OWN_HEADING_ROUTES = new Set(['/', '/collection', '/scan', '/routes', '/badges', '/community', '/map', '/intel'])
+
 export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
   const [celebration, setCelebration] = useState(null)
+  const [isDark, setIsDark] = useState(() => (document.documentElement.dataset.theme || getStoredTheme()) === 'dark')
   const user = useUserStore()
   const navigate = useNavigate()
   const location = useLocation()
-  // Cat archives provide their own named h1 once loaded; other routes keep their existing heading behavior.
-  const AppHeading = location.pathname.startsWith('/cats/') ? 'p' : 'h1'
+  const hasOwnDesktopHeading = OWN_HEADING_ROUTES.has(location.pathname) || location.pathname.startsWith('/cats/') || location.pathname.startsWith('/posts/')
+  const AppHeading = hasOwnDesktopHeading ? 'p' : 'h1'
   const queryClient = useQueryClient()
   const [revision, setRevision] = useState(0)
   const [event, setEvent] = useState<StreamEvent | null>(null)
@@ -68,6 +75,26 @@ export default function Layout() {
   }, [location.pathname])
 
   useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPaletteOpen((open) => !open)
+        return
+      }
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const tag = (e.target as HTMLElement | null)?.tagName
+        const editable = (e.target as HTMLElement | null)?.isContentEditable
+        if (!editable && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+          e.preventDefault()
+          setPaletteOpen(true)
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  useEffect(() => {
     const token = getToken()
     if (!token) {
       navigate('/login')
@@ -91,6 +118,20 @@ export default function Layout() {
       })
     return () => { cancelled = true }
   }, [revision, navigate])
+
+  useEffect(() => {
+    const syncTheme = () => setIsDark(document.documentElement.dataset.theme === 'dark')
+    syncTheme()
+    const observer = new MutationObserver(syncTheme)
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => observer.disconnect()
+  }, [])
+
+  const toggleDarkMode = useCallback(() => {
+    const next = isDark ? 'original' : 'dark'
+    applyTheme(next, { persist: true })
+    setIsDark(next === 'dark')
+  }, [isDark])
 
   const handleLogout = () => {
     clearToken()
@@ -138,12 +179,17 @@ export default function Layout() {
       <a href="#main-content" className="skip-link">
         跳到主要内容
       </a>
-      <DesktopNav />
+      <DesktopNav
+        onOpenSearch={() => setPaletteOpen(true)}
+        onOpenMore={() => setSidebarOpen(true)}
+        onLogout={handleLogout}
+      />
       <div className="app-column">
       <header className="app-header">
         <button
+          type="button"
           onClick={() => setSidebarOpen(true)}
-          className="icon-button shrink-0"
+          className="icon-button shrink-0 lg:hidden"
           aria-label="打开菜单"
           aria-expanded={sidebarOpen}
           aria-controls="site-menu"
@@ -157,19 +203,47 @@ export default function Layout() {
           </div>
         </button>
 
-        <div className="flex min-w-0 items-center gap-2">
+        <div className={`flex min-w-0 items-center gap-2 ${hasOwnDesktopHeading ? 'lg:hidden' : ''}`}>
           <span className="shrink-0 lg:hidden"><Logo size={28} /></span>
           <AppHeading className="ui-section-title truncate text-text">{getTitle()}</AppHeading>
         </div>
 
-        <button
-          type="button"
-          onClick={() => navigate('/notifications')}
-          className="icon-button shrink-0"
-          aria-label="通知中心"
-        >
-          <Bell className="h-5 w-5 text-text-secondary" aria-hidden="true" />
-        </button>
+        {hasOwnDesktopHeading && (
+          <div className="hidden lg:flex items-center gap-2 text-xs text-text-muted">
+            <span className="font-medium text-text-secondary">复旦校园猫数字档案</span>
+            <span aria-hidden="true">/</span>
+            <span>{getTitle()}</span>
+          </div>
+        )}
+
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="icon-button shrink-0 lg:hidden"
+            aria-label="快捷搜索"
+            title="快捷搜索"
+          >
+            <Search className="h-5 w-5 text-text-secondary" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={toggleDarkMode}
+            className="icon-button shrink-0"
+            aria-label={isDark ? '切换到浅色模式' : '切换到深色模式'}
+            title={isDark ? '切换到浅色模式' : '切换到深色模式'}
+          >
+            {isDark ? <Sun className="h-5 w-5 text-text-secondary" aria-hidden="true" /> : <Moon className="h-5 w-5 text-text-secondary" aria-hidden="true" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/notifications')}
+            className="icon-button shrink-0"
+            aria-label="通知中心"
+          >
+            <Bell className="h-5 w-5 text-text-secondary" aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
       {/* Main content */}
@@ -180,6 +254,12 @@ export default function Layout() {
       <TabBar />
       </div>
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} user={user} onLogout={handleLogout} />
+      <CommandPalette
+        isOpen={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        isDark={isDark}
+        onToggleTheme={toggleDarkMode}
+      />
       <Toast />
       {celebration && (
         <CelebrationOverlay

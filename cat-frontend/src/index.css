@@ -418,10 +418,16 @@
   .btn-primary {
     background: var(--color-primary);
     color: var(--color-on-primary);
+    box-shadow: 0 1px 2px rgb(11 51 123 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.2);
   }
 
   .btn-primary:hover:not(:disabled) {
     background: var(--color-primary-dark);
+    box-shadow: 0 4px 10px -2px color-mix(in srgb, var(--color-primary) 34%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.22);
+  }
+
+  .btn-primary:active:not(:disabled) {
+    transform: scale(0.985);
   }
 
   .btn-ghost {
@@ -499,6 +505,75 @@
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
+
+  .font-specimen {
+    font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tactile-card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), inset 0 1px 0 rgb(255 255 255 / 0.65);
+    transition: border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  [data-theme="dark"] .tactile-card {
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+
+  .hero-fudan-surface {
+    position: relative;
+    overflow: hidden;
+    color: #FFFFFF;
+    background:
+      radial-gradient(rgb(255 255 255 / 0.11) 1px, transparent 1px) 0 0 / 22px 22px,
+      linear-gradient(135deg, #0E419C 0%, #0B3580 56%, #08245B 100%);
+    border: 1px solid rgb(14 65 156 / 0.28);
+    box-shadow: 0 10px 26px -12px rgb(11 51 123 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.22);
+  }
+
+  [data-theme="dark"] .hero-fudan-surface {
+    background:
+      radial-gradient(rgb(138 183 255 / 0.12) 1px, transparent 1px) 0 0 / 22px 22px,
+      linear-gradient(135deg, #16336B 0%, #10254E 58%, #0B1936 100%);
+    border-color: rgb(138 183 255 / 0.24);
+    box-shadow: 0 10px 26px -12px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.1);
+  }
+
+  .scan-reticle-corner {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border: 0 solid rgb(255 255 255 / 0.88);
+    pointer-events: none;
+    transition: border-color 200ms ease-out;
+  }
+  .scan-reticle-tl { left: 12px; top: 12px; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 6px; }
+  .scan-reticle-tr { right: 12px; top: 12px; border-top-width: 2px; border-right-width: 2px; border-top-right-radius: 6px; }
+  .scan-reticle-bl { left: 12px; bottom: 12px; border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: 6px; }
+  .scan-reticle-br { right: 12px; bottom: 12px; border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: 6px; }
+
+  .scan-reticle-active .scan-reticle-corner {
+    border-color: #8AB7FF;
+  }
+
+  .scan-beam {
+    position: absolute;
+    inset-inline: 12px;
+    top: 12px;
+    height: 3px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, #8AB7FF, #FFFFFF, #8AB7FF, transparent);
+    box-shadow: 0 0 14px 2px rgb(138 183 255 / 0.65);
+    pointer-events: none;
+    animation: scan-beam-sweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+}
+
+@keyframes scan-beam-sweep {
+  0%, 100% { transform: translateY(0); opacity: 0.9; }
+  50% { transform: translateY(210px); opacity: 1; }
 }
 
 @layer utilities {
@@ -999,7 +1074,21 @@ time, input[type='number'] { font-variant-numeric: tabular-nums; }
 }
 .menu-dialog::backdrop { background: rgb(28 25 23 / 0.48); }
 .menu-panel { display: flex; flex-direction: column; height: 100%; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
-.photo-dialog {
+  .command-dialog {
+    width: min(600px, calc(100vw - 24px));
+    margin: min(12vh, 96px) auto auto;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 18px;
+    background: var(--color-surface);
+    box-shadow: 0 24px 60px -16px rgb(15 23 42 / 0.35);
+    overflow: hidden;
+  }
+  .command-dialog::backdrop {
+    background: rgb(15 23 42 / 0.45);
+    backdrop-filter: blur(3px);
+  }
+  .photo-dialog {
   width: min(1080px, 100vw);
   height: 100dvh;
   max-width: 100vw;

@@ -294,17 +294,17 @@ export default function Map() {
   // Offline / no-AMap-key interactive campus points fallback
   if (error && !loading) {
     return (
-      <div className="space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface-1 p-5">
-          <div className="min-w-0 space-y-1">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-primary-light px-2.5 py-0.5 text-xs font-semibold text-primary">
+      <div className="space-y-6 pb-4">
+        <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
+          <div className="min-w-0 space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
               <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-              校园点位视图
+              <span>校园点位视图</span>
             </div>
-            <h2 className="ui-section-title text-text">复旦校园猫猫出没点位</h2>
+            <h2 className="ui-title text-text">复旦校园猫猫出没点位</h2>
             <p className="text-sm text-text-secondary">{error}，以下展示已审核偶遇热度与校园常驻点。</p>
           </div>
-          <div className="flex gap-1 rounded-full border border-border bg-surface-2 p-1">
+          <div className="inline-flex gap-1 rounded-full bg-surface-2 p-1" role="group" aria-label="时间范围">
             {[
               { label: '24小时', value: 1 },
               { label: '7天', value: 7 },
@@ -313,10 +313,11 @@ export default function Map() {
               <button
                 key={opt.value}
                 type="button"
+                aria-pressed={days === opt.value}
                 onClick={() => setDays(opt.value)}
                 className={`min-h-10 rounded-full px-3.5 text-sm font-medium transition-colors ${
                   days === opt.value
-                    ? 'bg-primary text-on-primary'
+                    ? 'bg-primary text-on-primary shadow-card'
                     : 'text-text-secondary hover:text-text'
                 }`}
               >
@@ -327,10 +328,10 @@ export default function Map() {
         </header>
 
         {sceneCats.length > 0 && (
-          <section aria-label="校园活跃猫咪" className="rounded-2xl border border-border bg-surface-1 p-5 space-y-3.5">
-            <div className="flex items-center justify-between gap-2">
+          <section aria-label="校园活跃猫咪" className="space-y-3.5">
+            <div className="flex items-baseline justify-between gap-2">
               <h3 className="ui-section-title">校园活跃猫咪</h3>
-              <span className="text-xs font-medium text-text-muted tabular-nums">活跃点位 {heatmapPoints.length} 处</span>
+              <span className="font-specimen text-xs font-medium text-text-muted">活跃点位 {heatmapPoints.length} 处</span>
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {sceneCats.map((c, idx) => (
@@ -338,7 +339,7 @@ export default function Map() {
                   key={`${c.id ?? 'cat'}-${idx}`}
                   type="button"
                   onClick={() => navigate('/cats/' + c.id)}
-                  className="group flex items-center gap-3 rounded-xl border border-border bg-surface-2/60 p-2.5 text-left transition-all hover:border-primary/35 hover:bg-primary-light/40"
+                  className="group flex items-center gap-3 rounded-2xl tactile-card p-2.5 text-left hover:border-primary/35 hover:shadow-card-hover active:scale-[0.99]"
                 >
                   <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-surface-2">
                     {c.avatar ? (
@@ -357,8 +358,8 @@ export default function Map() {
           </section>
         )}
 
-        <section aria-labelledby="map-hotspots-title" className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
+        <section aria-labelledby="map-hotspots-title" className={`space-y-3.5 ${sceneCats.length > 0 ? 'border-t border-border pt-6' : ''}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 id="map-hotspots-title" className="ui-section-title">近期偶遇点位</h3>
             <div className="flex gap-2">
               <button type="button" onClick={() => navigate('/collection')} className="btn btn-ghost min-h-10 gap-1.5 text-xs">
@@ -379,11 +380,11 @@ export default function Map() {
                     key={`${point.cat_id ?? 'pt'}-${idx}`}
                     type="button"
                     onClick={() => point.cat_id ? navigate(`/cats/${point.cat_id}`) : navigate(`/scan?point=${encodeURIComponent(point.name || '')}`)}
-                    className="flex items-center gap-3 rounded-2xl border border-border bg-surface-1 p-3.5 text-left transition-all hover:border-primary/35 hover:shadow-card"
+                    className="group flex items-center gap-3 rounded-2xl tactile-card p-3.5 text-left hover:border-primary/35 hover:shadow-card-hover active:scale-[0.99]"
                   >
-                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-primary-light flex items-center justify-center">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary-light">
                       {cat?.avatar ? (
-                        <ImageWithShimmer src={cat.avatar} alt={point.name || cat.name} loading="lazy" className="h-full w-full" compact />
+                        <ImageWithShimmer src={cat.avatar} alt={point.name || cat.name} loading="lazy" className="h-full w-full transition-transform duration-300 group-hover:scale-105" compact />
                       ) : (
                         <PawPrint className="h-5 w-5 text-primary" aria-hidden="true" />
                       )}
@@ -395,7 +396,7 @@ export default function Map() {
                       </p>
                     </div>
                     {point.count != null && (
-                      <span className="shrink-0 rounded-full bg-primary-light px-2.5 py-1 text-xs font-semibold text-primary tabular-nums">
+                      <span className="shrink-0 rounded-full bg-primary-light px-2.5 py-1 font-specimen text-xs font-semibold text-primary">
                         {point.count} 次
                       </span>
                     )}
@@ -410,9 +411,9 @@ export default function Map() {
                   key={loc.name}
                   type="button"
                   onClick={() => navigate(`/scan?point=${encodeURIComponent(loc.name)}&lat=${loc.latitude}&lng=${loc.longitude}`)}
-                  className="flex items-center gap-3 rounded-2xl border border-border bg-surface-1 p-4 text-left transition-all hover:border-primary/35 hover:bg-primary-light/40"
+                  className="group flex items-center gap-3 rounded-2xl tactile-card p-4 text-left hover:border-primary/35 hover:bg-primary-light/30 active:scale-[0.99]"
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary transition-colors group-hover:bg-primary group-hover:text-on-primary">
                     <MapPin className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
@@ -426,30 +427,31 @@ export default function Map() {
         </section>
 
         {recentSightings.length > 0 && (
-          <section aria-label="最新偶遇动态" className="rounded-2xl border border-border bg-surface-1 p-5 space-y-3">
+          <section aria-label="最新偶遇动态" className="space-y-3 border-t border-border pt-6">
             <h3 className="ui-section-title">最近公开偶遇</h3>
             <div className="divide-y divide-border">
               {recentSightings.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  disabled={!s.cat_id}
-                  onClick={() => navigate(`/cats/${s.cat_id}`)}
-                  className="flex w-full items-center gap-3 rounded-xl px-2 -mx-2 py-2.5 text-left transition-colors hover:bg-surface-2"
-                >
-                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-surface-2">
-                    {s.cat?.avatar || s.image_path ? (
-                      <ImageWithShimmer src={s.image_path || s.cat?.avatar} alt={s.cat?.name || '偶遇'} className="h-full w-full" compact />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-primary"><PawPrint className="h-4 w-4" /></div>
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-text">{s.cat?.name || s.cat_name || '校园猫猫'}</p>
-                    <p className="truncate text-xs text-text-secondary">{s.location_name || s.location || '校园某处'}</p>
-                  </div>
-                  {s.created_at && <time className="text-xs text-text-muted tabular-nums">{s.created_at.substring(5, 10)}</time>}
-                </button>
+                <div key={s.id} className="py-1 first:pt-0 last:pb-0">
+                  <button
+                    type="button"
+                    disabled={!s.cat_id}
+                    onClick={() => navigate(`/cats/${s.cat_id}`)}
+                    className="flex w-full items-center gap-3 rounded-xl px-2.5 -mx-2.5 py-2.5 text-left transition-colors hover:bg-surface-2 disabled:cursor-default disabled:hover:bg-transparent"
+                  >
+                    <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-surface-2">
+                      {s.cat?.avatar || s.image_path ? (
+                        <ImageWithShimmer src={s.image_path || s.cat?.avatar} alt={s.cat?.name || '偶遇'} className="h-full w-full" compact />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-primary"><PawPrint className="h-4 w-4" /></div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-text">{s.cat?.name || s.cat_name || '校园猫猫'}</p>
+                      <p className="truncate text-xs text-text-secondary">{s.location_name || s.location || '校园某处'}</p>
+                    </div>
+                    {s.created_at && <time className="font-specimen text-xs text-text-muted">{s.created_at.substring(5, 10)}</time>}
+                  </button>
+                </div>
               ))}
             </div>
           </section>

@@ -1,15 +1,19 @@
 import { useRef, useState, useEffect, type ChangeEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Camera, Cat, Check, Sparkles, HelpCircle, Share2, MapPin, ChevronDown } from 'lucide-react'
+import { Camera, Cat, Check, Sparkles, HelpCircle, Share2, MapPin, ChevronDown, Cpu, Clock, ArrowRight } from 'lucide-react'
 import ShareArtifact from '../components/ShareArtifact'
 import PawRain from '../components/PawRain'
 import ConfidenceBar from '../components/ConfidenceBar'
 import PageHeader from '../components/PageHeader'
 import CatIdentityCard from '../components/CatIdentityCard'
+import ImageWithShimmer from '../components/ImageWithShimmer'
+import * as api from '../api'
 import { createDiscovery, createSighting, identifyCat } from '../api'
-import type { RecognizeCandidate, RecognizeResult, Sighting } from '../types'
+import type { CatListItem, RecognizeCandidate, RecognizeResult, Sighting, SystemHealth } from '../types'
 import { campusLocations, resolveSightingLocation } from '../campusLocations'
 import { ACTIVITY_OPTIONS, WEATHER_OPTIONS, MOOD_OPTIONS } from '../constants/activities'
+
+const nowMs = () => performance.now()
 
 function requestId() {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
@@ -40,6 +44,11 @@ export default function Scan() {
   const [activity, setActivity] = useState('')
   const [weather, setWeather] = useState('')
   const [mood, setMood] = useState('')
+  const [engineHealth, setEngineHealth] = useState<SystemHealth | null>(null)
+  const [sampleCats, setSampleCats] = useState<CatListItem[]>([])
+  const [loadingSampleId, setLoadingSampleId] = useState<number | null>(null)
+  const [elapsedMs, setElapsedMs] = useState<number | null>(null)
+  const [liveSeconds, setLiveSeconds] = useState(0)
   const fileRef = useRef<HTMLInputElement | null>(null)
   const uploadButtonRef = useRef<HTMLButtonElement | null>(null)
   const identifyButtonRef = useRef<HTMLButtonElement | null>(null)
@@ -54,6 +63,35 @@ export default function Scan() {
   const savedRef = useRef(false)
   const requestRef = useRef<{ signature: string; file: File; id: string } | null>(null)
   const draftLocked = saving || Boolean(savedSighting) || Boolean(discovery)
+
+  useEffect(() => {
+    let active = true
+    if (typeof api.getSystemHealth === 'function') {
+      Promise.resolve().then(() => api.getSystemHealth())
+        .then((data: SystemHealth) => { if (active && data?.model) setEngineHealth(data) })
+        .catch(() => {})
+    }
+    if (typeof api.getCats === 'function') {
+      Promise.resolve().then(() => api.getCats({ limit: 12 }))
+        .then((cats: unknown) => {
+          if (!active || !Array.isArray(cats)) return
+          const withPhoto = cats.filter((c): c is CatListItem => Boolean(c && c.id && c.avatar))
+          setSampleCats(withPhoto.slice(0, 4))
+        })
+        .catch(() => {})
+    }
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (phase !== 'loading') return undefined
+    const started = nowMs()
+    setLiveSeconds(0)
+    const timer = window.setInterval(() => {
+      setLiveSeconds((nowMs() - started) / 1000)
+    }, 100)
+    return () => window.clearInterval(timer)
+  }, [phase])
 
   useEffect(() => {
     const point = searchParams.get('point')
@@ -89,13 +127,7 @@ export default function Scan() {
     if (saveError) saveErrorRef.current?.focus()
   }, [saveError])
 
-  function onFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    if (!file) return
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
-      setFileError('请选择 10 MB 以内的 JPG、PNG 或 WebP 照片。')
-      return
-    }
+  function applySelectedFile(file: File) {
     setFileError('')
     selectedFileRef.current = file
     if (previewRef.current) URL.revokeObjectURL(previewRef.current)
@@ -104,9 +136,39 @@ export default function Scan() {
     previewRef.current = url
     setPhase('ready')
     setResult(null)
+    setElapsedMs(null)
     setMessage('')
     setSaveError('')
     requestRef.current = null
+  }
+
+  function onFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+      setFileError('请选择 10 MB 以内的 JPG、PNG 或 WebP 照片。')
+      return
+    }
+    applySelectedFile(file)
+  }
+
+  async function pickSampleCat(cat: CatListItem) {
+    if (!cat.avatar || loadingSampleId !== null || identifyingRef.current || savingRef.current) return
+    setLoadingSampleId(cat.id)
+    setFileError('')
+    try {
+      const response = await fetch(cat.avatar)
+      if (!response.ok) throw new Error('样例照片暂时无法载入')
+      const blob = await response.blob()
+      const mime = ['image/jpeg', 'image/png', 'image/webp'].includes(blob.type) ? blob.type : 'image/jpeg'
+      const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'
+      const file = new File([blob], `sample-${cat.id}.${ext}`, { type: mime })
+      applySelectedFile(file)
+    } catch {
+      setFileError('样例照片载入失败，可以直接上传本地照片尝试识别。')
+    } finally {
+      setLoadingSampleId(null)
+    }
   }
 
   function getLocationName() {
@@ -161,13 +223,16 @@ export default function Scan() {
     identifyingRef.current = true
     setPhase('loading')
     setSaveError('')
+    setElapsedMs(null)
     setMessage('正在识别中，请稍候...')
+    const started = nowMs()
     const timer = window.setTimeout(() => setMessage('网络较慢，AI 还在努力识别...'), 8000)
     try {
       const data = await identifyCat(file)
       if (!['confirmed', 'uncertain', 'unknown', 'unavailable'].includes(data.status)) {
         throw new Error('识别结果格式异常，请重试')
       }
+      setElapsedMs(Math.round(nowMs() - started))
       setResult(data)
       setPhase(data.status)
       setMessage('')
@@ -214,6 +279,7 @@ export default function Scan() {
     setMessage('')
     setSaveError('')
     setFileError('')
+    setElapsedMs(null)
     setDetailsOpen(false)
     setActivity('')
     setWeather('')
@@ -276,39 +342,90 @@ export default function Scan() {
     : phase === 'unknown' ? '暂未匹配到猫咪，可以提交线索给猫协复核。'
     : phase === 'unavailable' ? '识别暂不可用，可以重试或提交线索。' : ''
 
+  const modelReady = engineHealth?.model?.status === 'healthy'
+  const refCatCount = engineHealth?.model?.reference_cat_count ?? 0
+
   return (
     <div className="pb-6 text-text">
       {showPawRain && <PawRain onDone={() => setShowPawRain(false)} />}
-      <PageHeader title="拍照识别" subtitle="先认识它，再留下一次偶遇" />
+      <PageHeader title="拍照识猫" subtitle="先认识它，再留下一次偶遇" />
       <p aria-live="polite" aria-atomic="true" className="sr-only">{announcement}</p>
 
       <div className="mx-auto max-w-2xl space-y-5 py-2">
-        <ol aria-label="识猫步骤" className="grid grid-cols-3 gap-2 rounded-2xl border border-border bg-surface-1 p-3 text-sm text-text-secondary">
-          {['选照片', '识别', '核对并提交'].map((label, index) => (
-            <li key={label} aria-current={currentStep === index ? 'step' : undefined} className={`flex items-center justify-center gap-2 rounded-xl px-2 py-1.5 ${currentStep === index ? 'bg-primary-light font-semibold text-primary' : ''}`}>
-              <span aria-hidden="true" className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${hasReceipt || currentStep > index ? 'bg-primary text-on-primary' : currentStep === index ? 'bg-primary text-on-primary' : 'bg-surface-3 text-text-secondary'}`}>
-                {hasReceipt || currentStep > index ? <Check className="h-3.5 w-3.5" /> : index + 1}
-              </span>
-              <span className="truncate">{label}</span>
-            </li>
-          ))}
+        {engineHealth?.model && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border text-xs">
+            <div className="flex items-center gap-2 font-medium text-text">
+              <span className={`h-2 w-2 shrink-0 rounded-full ${modelReady ? 'bg-success' : 'bg-warning'}`} aria-hidden="true" />
+              <Cpu className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+              <span>{modelReady ? '本地端侧视觉引擎就绪' : '视觉模型未就绪（可提交人工线索）'}</span>
+            </div>
+            <span className="font-specimen text-text-secondary">
+              {modelReady ? `YOLOv8m → DINOv3 → FAISS · ${refCatCount} 只参考库` : '降级模式'}
+            </span>
+          </div>
+        )}
+
+        <ol aria-label="识猫步骤" className="flex items-center justify-between gap-2 py-1 text-sm text-text-secondary">
+          {['选照片', '识别', '核对并提交'].map((label, index, steps) => {
+            const completed = hasReceipt || currentStep > index
+            const active = currentStep === index
+            return (
+              <li
+                key={label}
+                aria-current={active ? 'step' : undefined}
+                className={`flex min-w-0 items-center gap-2 ${index < steps.length - 1 ? 'flex-1' : 'shrink-0'}`}
+              >
+                <span className={`inline-flex min-w-0 shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-2.5 transition-colors ${active ? 'bg-primary-light font-semibold text-primary' : completed ? 'text-text' : 'text-text-secondary'}`}>
+                  <span aria-hidden="true" className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold font-specimen transition-colors ${completed || active ? 'bg-primary text-on-primary' : 'bg-surface-3 text-text-secondary'}`}>
+                    {completed ? <Check className="h-3.5 w-3.5" /> : index + 1}
+                  </span>
+                  <span className="truncate">{label}</span>
+                </span>
+                {index < steps.length - 1 && (
+                  <span aria-hidden="true" className={`h-px min-w-3 flex-1 transition-colors ${completed ? 'bg-primary opacity-50' : 'bg-border'}`} />
+                )}
+              </li>
+            )
+          })}
         </ol>
 
-        <section aria-label="猫咪照片" className="space-y-3">
+        <section aria-label="猫咪照片" className="space-y-4">
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" aria-label="拍照或上传图片" className="hidden" onChange={onFileChange} />
           {phase === 'idle' ? (
-            <button ref={uploadButtonRef} type="button" onClick={() => fileRef.current?.click()} className="group flex min-h-56 w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-primary/40 bg-primary-light/70 px-6 py-10 text-center text-text transition-all duration-200 hover:border-primary hover:bg-primary-light">
+            <button ref={uploadButtonRef} type="button" onClick={() => fileRef.current?.click()} className="group flex min-h-56 w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-primary/35 bg-primary-light/50 px-6 py-10 text-center text-text transition-all duration-200 hover:border-primary hover:bg-primary-light/85">
               <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface-1 text-primary shadow-card transition-transform duration-200 group-hover:scale-105 motion-reduce:group-hover:scale-100">
                 <Camera aria-hidden="true" className="h-7 w-7" />
               </span>
               <span className="text-base font-semibold">拍照或上传图片</span>
               <span className="text-sm text-text-secondary">选一张能看清猫咪面部和花纹的照片</span>
-              <span className="rounded-full bg-surface-1/80 px-3 py-1 text-xs text-text-secondary">JPG、PNG、WebP，最大 10 MB</span>
+              <span className="rounded-full bg-surface-1/90 px-3 py-1 text-xs text-text-secondary">JPG、PNG、WebP，最大 10 MB</span>
             </button>
           ) : preview ? (
-            <figure className="overflow-hidden rounded-2xl border border-border bg-surface-2">
-              <img src={preview} alt="预览" className={`w-full object-contain ${hasResult ? 'h-52 sm:h-64' : 'h-64 sm:h-80'}`} />
-              <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface-1 px-3 py-2">
+            <figure className="overflow-hidden rounded-2xl tactile-card">
+              <div className={`relative flex items-center justify-center overflow-hidden bg-[#0B162C] ${phase === 'loading' ? 'scan-reticle-active' : ''}`}>
+                <img src={preview} alt="预览" className={`w-full object-contain ${hasResult ? 'h-52 sm:h-64' : 'h-64 sm:h-80'}`} />
+                <span aria-hidden="true" className="scan-reticle-corner scan-reticle-tl" />
+                <span aria-hidden="true" className="scan-reticle-corner scan-reticle-tr" />
+                <span aria-hidden="true" className="scan-reticle-corner scan-reticle-bl" />
+                <span aria-hidden="true" className="scan-reticle-corner scan-reticle-br" />
+                {phase === 'loading' && (
+                  <>
+                    <div aria-hidden="true" className="scan-beam motion-reduce:hidden" />
+                    <div className="absolute bottom-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-2 rounded-full bg-[#0B162C]/85 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-sm border border-white/15">
+                      <span className="h-2 w-2 rounded-full bg-[#8AB7FF] animate-pulse" aria-hidden="true" />
+                      <span>端侧推理中</span>
+                      <span className="font-specimen text-white/80">{liveSeconds.toFixed(1)}s</span>
+                    </div>
+                  </>
+                )}
+                {phase === 'confirmed' && elapsedMs !== null && (
+                  <div className="absolute right-6 top-5 inline-flex items-center gap-1 rounded-full bg-[#0B162C]/85 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm border border-white/15 font-specimen">
+                    <Clock className="h-3 w-3 text-[#8AB7FF]" aria-hidden="true" />
+                    {(elapsedMs / 1000).toFixed(2)}s
+                  </div>
+                )}
+              </div>
+              <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface-1 px-4 py-2.5">
                 <span className="text-sm text-text-secondary">{hasReceipt ? '本次提交的照片' : '用于识别和提交偶遇的照片'}</span>
                 <button type="button" onClick={reset} disabled={saving || phase === 'loading'} className="btn btn-ghost min-h-11 px-4 text-sm">
                   {hasReceipt ? '记录下一次偶遇' : '重新选择照片'}
@@ -316,9 +433,44 @@ export default function Scan() {
               </figcaption>
             </figure>
           ) : null}
+
+          {phase === 'idle' && sampleCats.length > 0 && (
+            <div className="border-t border-border pt-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold text-text">手边没有猫照？点样例体验真实端侧识别</p>
+                  <p className="text-xs text-text-secondary mt-0.5">载入真实校园档案照，走完整 YOLO + DINOv3 + FAISS 推理流程</p>
+                </div>
+                <span className="rounded-full bg-primary-light px-2.5 py-0.5 text-xs font-semibold text-primary">路演快捷体验</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {sampleCats.map((cat) => {
+                  const busy = loadingSampleId === cat.id
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      disabled={loadingSampleId !== null}
+                      onClick={() => void pickSampleCat(cat)}
+                      className="group flex items-center gap-2.5 rounded-xl tactile-card p-2 text-left hover:border-primary/40 hover:bg-primary-light/40 active:scale-[0.98] disabled:opacity-60"
+                    >
+                      <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-surface-2">
+                        <ImageWithShimmer src={cat.avatar} alt={cat.name} width={160} sizes="44px" className="h-full w-full transition-transform duration-200 group-hover:scale-105" compact />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-semibold text-text">{busy ? '载入中…' : cat.name}</p>
+                        <p className="truncate text-[11px] text-text-secondary">{cat.location || '复旦校园'}</p>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           {fileError && <p role="alert" className="rounded-xl border border-danger bg-surface-1 px-4 py-3 text-sm text-danger">{fileError}</p>}
           {phase === 'idle' && (
-            <div className="space-y-2 text-sm leading-6 text-text-secondary">
+            <div className="space-y-1.5 text-sm leading-6 text-text-secondary">
               <p>尽量靠近、光线充足，一张照片中只保留一只猫。</p>
               <p>识别不会自动保存；核对结果后，再由你决定是否提交。</p>
               {customLocation && <p className="flex items-start gap-2 break-words"><MapPin aria-hidden="true" className="mt-1 h-4 w-4 shrink-0" />已带入地点：{customLocation}</p>}
@@ -328,7 +480,7 @@ export default function Scan() {
 
         {phase === 'ready' && (
           <div className="space-y-2">
-            <button ref={identifyButtonRef} type="button" onClick={handleIdentify} className="btn btn-primary min-h-11 w-full gap-2">
+            <button ref={identifyButtonRef} type="button" onClick={handleIdentify} className="btn btn-primary min-h-12 w-full gap-2 text-base font-semibold">
               <Sparkles aria-hidden="true" className="h-4 w-4" />开始识别
             </button>
             <p className="text-center text-sm leading-5 text-text-secondary">识别完成后，可核对身份并补充偶遇信息。</p>
@@ -336,7 +488,7 @@ export default function Scan() {
         )}
 
         {phase === 'loading' && (
-          <div aria-busy="true" className="flex items-start gap-3 rounded-xl border border-border bg-surface-1 p-4">
+          <div aria-busy="true" className="flex items-start gap-3 rounded-2xl tactile-card p-4">
             <span aria-hidden="true" className="mt-1 h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-primary border-t-transparent motion-reduce:animate-none" />
             <div className="min-w-0 space-y-1">
               <p className="font-semibold">AI 正在识别中…</p>
@@ -349,12 +501,56 @@ export default function Scan() {
           <section aria-labelledby="scan-result-heading" className="space-y-3">
             <h2 id="scan-result-heading" ref={resultHeadingRef} tabIndex={-1} className="scroll-mt-24 rounded-md text-lg font-semibold leading-7">{resultTitles[phase]}</h2>
             {phase === 'confirmed' && result && (
-              <div className="space-y-3 rounded-2xl border border-border bg-surface-1 p-4">
-                <p className="text-sm font-medium text-text-secondary">{savedSighting ? '已提交，待审核' : '识别结果，尚未提交'}</p>
-                <div className="flex min-w-0 flex-col items-start gap-3 min-[480px]:flex-row min-[480px]:justify-between">
-                  <p className="min-w-0 break-words text-2xl font-bold leading-8">{confirmedCatName()}</p>
-                  <button type="button" disabled={saving} onClick={() => navigate(`/cats/${result.cat_id}`)} className="btn btn-ghost min-h-11 shrink-0 px-3 text-sm">打开完整档案</button>
+              <div className="space-y-4 rounded-2xl tactile-card p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${savedSighting ? 'bg-success/10 text-success' : 'bg-primary-light text-primary'}`}>
+                    {savedSighting ? '已提交，待审核' : '识别结果，尚未提交'}
+                  </span>
+                  {elapsedMs !== null && (
+                    <span className="font-specimen text-xs text-text-muted">端侧推理 {(elapsedMs / 1000).toFixed(2)}s</span>
+                  )}
                 </div>
+
+                {result.cat_avatar && preview ? (
+                  <div className="grid grid-cols-2 gap-3 rounded-xl bg-surface-2 p-3">
+                    <div className="space-y-1.5">
+                      <span className="block text-xs font-medium text-text-secondary">本次拍摄</span>
+                      <div className="aspect-[4/3] overflow-hidden rounded-lg bg-surface-1">
+                        <img src={preview} alt="本次拍摄照片" className="h-full w-full object-cover" />
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <span className="block text-xs font-medium text-primary">匹配档案参考照</span>
+                      <div className="aspect-[4/3] overflow-hidden rounded-lg bg-surface-1 ring-1 ring-primary/25">
+                        <ImageWithShimmer src={result.cat_avatar} alt={`${confirmedCatName()}的参考照片`} className="h-full w-full" compact />
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="flex min-w-0 flex-col items-start gap-3 min-[480px]:flex-row min-[480px]:items-center min-[480px]:justify-between">
+                  <div className="min-w-0 space-y-1">
+                    <p className="min-w-0 break-words text-2xl font-bold leading-8 text-text">{confirmedCatName()}</p>
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
+                      {result.campus_zone && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-0.5">
+                          <MapPin className="h-3 w-3 text-primary" aria-hidden="true" />
+                          {result.campus_zone}
+                        </span>
+                      )}
+                      {result.personality_tags?.slice(0, 3).map((tag) => (
+                        <span key={tag} className="rounded-full bg-primary-light px-2.5 py-0.5 font-medium text-primary">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <button type="button" disabled={saving} onClick={() => navigate(`/cats/${result.cat_id}`)} className="btn btn-ghost min-h-11 shrink-0 gap-1 px-3.5 text-sm">
+                    打开完整档案
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+
                 <ConfidenceBar value={result.confidence} />
                 <p className="text-sm leading-6 text-text-secondary">请对照照片与档案，确认是同一只猫后再提交。</p>
               </div>
@@ -447,7 +643,7 @@ export default function Scan() {
               </>
             ) : (
               <div className="space-y-2">
-                <button type="button" onClick={() => saveConfirmedSighting(result)} disabled={saving} className="btn btn-primary min-h-11 w-full">{saving ? '正在提交偶遇…' : '确认并提交偶遇'}</button>
+                <button type="button" onClick={() => saveConfirmedSighting(result)} disabled={saving} className="btn btn-primary min-h-12 w-full text-base font-semibold">{saving ? '正在提交偶遇…' : '确认并提交偶遇'}</button>
                 <p className="text-center text-sm leading-5 text-text-secondary">提交后进入猫协审核，不会立即公开。</p>
               </div>
             )}
@@ -458,7 +654,7 @@ export default function Scan() {
         {phase === 'uncertain' && result && (
           <div className="space-y-3">
             {result.candidates?.map(candidate => (
-              <section key={candidate.cat_id} aria-label={`${candidate.cat_name} 候选`} className="space-y-4 rounded-xl border border-border bg-surface-1 p-4">
+              <section key={candidate.cat_id} aria-label={`${candidate.cat_name} 候选`} className="space-y-4 rounded-2xl tactile-card p-4">
                 <div className="flex items-start gap-3">
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-2">
                     {candidate.cat_avatar ? <img src={candidate.cat_avatar} alt={`${candidate.cat_name} 的参考照片`} className="h-full w-full object-cover" /> : <Cat aria-hidden="true" className="h-7 w-7 text-text-secondary" />}
