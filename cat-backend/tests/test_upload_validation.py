@@ -5,7 +5,7 @@ import pytest
 from fastapi import HTTPException
 from PIL import Image
 
-from app.api.upload import validate_upload
+from app.api.upload import MAX_UPLOAD_SIZE, validate_upload
 
 
 class FakeUpload:
@@ -13,9 +13,13 @@ class FakeUpload:
         self._content = content
         self.content_type = content_type
         self.filename = filename
+        self.read_sizes: list[int] = []
 
-    async def read(self) -> bytes:
-        return self._content
+    async def read(self, size: int = -1) -> bytes:
+        self.read_sizes.append(size)
+        if size is None or size < 0:
+            return self._content
+        return self._content[:size]
 
 
 def _png_bytes() -> bytes:
@@ -48,3 +52,12 @@ def test_validate_upload_rejects_fake_image_with_magic_header():
     with pytest.raises(HTTPException) as exc:
         asyncio.run(validate_upload(FakeUpload(fake_png)))
     assert exc.value.status_code == 400
+
+
+def test_validate_upload_uses_bounded_read_and_rejects_oversized_file():
+    oversized = FakeUpload(b"\x89PNG" + b"0" * (MAX_UPLOAD_SIZE + 1024))
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(validate_upload(oversized))
+    assert exc.value.status_code == 400
+    assert "File too large" in exc.value.detail
+    assert oversized.read_sizes == [MAX_UPLOAD_SIZE + 1]
