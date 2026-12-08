@@ -15,6 +15,55 @@ vi.mock('../api', async original => ({
 afterEach(() => { cleanup(); vi.resetAllMocks() })
 const frame = (revision: number, children) => <MemoryRouter><LiveDataContext.Provider value={{ revision, event: null }}>{children}</LiveDataContext.Provider></MemoryRouter>
 
+it('shows a retryable notification error without claiming an empty or read inbox', async () => {
+  let finishRetry!: (value: unknown) => void
+  vi.mocked(getNotifications).mockRejectedValueOnce(new Error('Offline'))
+    .mockReturnValueOnce(new Promise(resolve => { finishRetry = resolve }))
+  render(frame(0, <Notifications />))
+
+  await screen.findByText('通知加载失败')
+  expect(screen.queryByText('还没有通知')).not.toBeInTheDocument()
+  expect(screen.queryByText('全部已读')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '重试' }))
+  expect(screen.getByRole('status')).toHaveTextContent('正在加载通知')
+  expect(screen.queryByText('通知加载失败')).not.toBeInTheDocument()
+  expect(screen.queryByText('还没有通知')).not.toBeInTheDocument()
+
+  await act(async () => { finishRetry([{ id: 2, title: '重试收到的通知', is_read: false }]) })
+  expect(await screen.findByText('重试收到的通知')).toBeVisible()
+  expect(screen.getByText('1 条未读')).toBeVisible()
+  expect(getNotifications).toHaveBeenCalledTimes(2)
+})
+
+it('shows an empty inbox only after a successful notification request', async () => {
+  vi.mocked(getNotifications).mockResolvedValueOnce([])
+  render(frame(0, <Notifications />))
+
+  expect(await screen.findByText('还没有通知')).toBeVisible()
+  expect(screen.getByText('全部已读')).toBeVisible()
+  expect(screen.queryByText('通知加载失败')).not.toBeInTheDocument()
+})
+
+it('retains notifications through a failed background refresh and recovers in place', async () => {
+  vi.mocked(getNotifications).mockResolvedValueOnce([{ id: 1, title: '已有通知', is_read: true }])
+    .mockRejectedValueOnce(new Error('Temporary outage'))
+    .mockResolvedValueOnce([{ id: 2, title: '恢复后的通知', is_read: false }])
+  const { rerender } = render(frame(0, <Notifications />))
+  await screen.findByText('已有通知')
+
+  rerender(frame(1, <Notifications />))
+  await screen.findByText('通知加载失败')
+  expect(screen.getByText('已有通知')).toBeVisible()
+  expect(screen.queryByText('还没有通知')).not.toBeInTheDocument()
+  expect(screen.queryByText('全部已读')).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: '重试' }))
+  expect(await screen.findByText('恢复后的通知')).toBeVisible()
+  expect(screen.queryByText('已有通知')).not.toBeInTheDocument()
+  expect(screen.queryByText('通知加载失败')).not.toBeInTheDocument()
+  expect(screen.getByText('1 条未读')).toBeVisible()
+})
+
 it('prevents a slow pre-reconnect notification request from replacing fresh data', async () => {
   let resolveOld!: (value: unknown) => void
   vi.mocked(getNotifications).mockReturnValueOnce(new Promise(done => { resolveOld = done }))
