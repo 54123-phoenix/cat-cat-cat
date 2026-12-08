@@ -61,7 +61,7 @@ export default function ShareSheet({ posterRef, onClose, shareUrl }: ShareSheetP
     <div className="fixed inset-0 z-[60] flex flex-col justify-end" role="dialog" aria-modal="true" aria-label="分享">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="relative bg-surface-0 rounded-t-3xl p-6 pb-8 animate-slide-up">
-        <button onClick={onClose} className="absolute top-4 right-4 p-1 rounded-full hover:bg-gray-100" aria-label="关闭">
+        <button onClick={onClose} className="icon-button absolute top-2 right-2" aria-label="关闭">
           <X className="w-5 h-5 text-text-secondary" />
         </button>
         <h3 className="text-lg font-bold text-text mb-4">分享给朋友</h3>
