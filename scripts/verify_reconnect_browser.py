@@ -255,22 +255,29 @@ localStorage.setItem('cat-capsule-seen', new Date().toISOString().slice(0, 10));
                         report['long_outage_seconds'] = round(time.monotonic() - outage_started, 2)
                         passed('recovers_after_old_retry_budget_is_exhausted')
 
-                        opens = await outage()
-                        await page.get_by_role('button', name='打开菜单').click()
-                        await page.get_by_role('button', name='退出登录', exact=True).click()
-                        await expect(page).to_have_url(base + '/login')
-                        attempts = await page.evaluate('window.__streams.created')
-                        await proxy.start()
-                        await page.wait_for_timeout(4000)
-                        assert await page.evaluate('window.__streams.created') == attempts
-                        await subscribers(0)
-                        passed('logout_cancels_pending_reconnect_and_subscription')
+                        for width, prefix in ((1280, ''), (390, 'mobile_')):
+                            await page.set_viewport_size({'width': width, 'height': 900})
+                            await outage()
+                            menu = page.get_by_role('button', name='打开菜单')
+                            if width < 1024:
+                                await expect(menu).to_be_visible()
+                                await menu.click()
+                            else:
+                                await expect(menu).to_be_hidden()
+                            await page.get_by_role('button', name='退出登录', exact=True).click()
+                            await expect(page).to_have_url(base + '/login')
+                            attempts = await page.evaluate('window.__streams.created')
+                            await proxy.start()
+                            await page.wait_for_timeout(4000)
+                            assert await page.evaluate('window.__streams.created') == attempts
+                            await subscribers(0)
+                            passed(prefix + 'logout_cancels_pending_reconnect_and_subscription')
 
-                        await page.get_by_label('用户名', exact=True).fill('reconnect-user')
-                        await page.get_by_label('密码', exact=True).fill('reconnect-user-password')
-                        await page.get_by_role('button', name='登录', exact=True).click()
-                        await expect(page).to_have_url(base + '/')
-                        await subscribers(1)
+                            await page.get_by_label('用户名', exact=True).fill('reconnect-user')
+                            await page.get_by_label('密码', exact=True).fill('reconnect-user-password')
+                            await page.get_by_role('button', name='登录', exact=True).click()
+                            await expect(page).to_have_url(base + '/')
+                            await subscribers(1)
                         await request('post', f"/api/admin/users/{user['user']['id']}/revoke", headers=admin_headers)
                         await expect(page).to_have_url(base + '/login', timeout=25000)
                         assert await page.evaluate("localStorage.getItem('token')") is None
