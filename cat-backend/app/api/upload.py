@@ -31,7 +31,7 @@ async def validate_upload(file: UploadFile) -> bytes:
             status_code=400,
             detail=f"Invalid file type: {file.content_type}. Allowed: {', '.join(sorted(ALLOWED_IMAGE_TYPES))}",
         )
-    content = await file.read()
+    content = await file.read(MAX_UPLOAD_SIZE + 1)
     if not content:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
     if len(content) > MAX_UPLOAD_SIZE:
