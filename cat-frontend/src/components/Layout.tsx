@@ -11,7 +11,7 @@ import Toast, { toast } from './Toast'
 import CelebrationOverlay from './CelebrationOverlay'
 import { useEventStream, type StreamEvent } from '../hooks/useEventStream'
 import { LiveDataContext } from '../hooks/useLiveData'
-import { ApiError, getUserProfile, getToken, clearToken, setToken } from '../api'
+import { ApiError, getUserProfile, getToken, clearToken, setToken, USER_AUTH_EXPIRED } from '../api'
 import { useUserStore, updateUser } from '../App'
 import Logo from './illustrations/Logo'
 
@@ -147,12 +147,17 @@ export default function Layout() {
     setIsDark(next === 'dark')
   }, [isDark])
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
     clearToken()
     queryClient.clear()
     updateUser(null)
     navigate('/login')
-  }
+  }, [queryClient, navigate])
+
+  useEffect(() => {
+    window.addEventListener(USER_AUTH_EXPIRED, handleLogout)
+    return () => window.removeEventListener(USER_AUTH_EXPIRED, handleLogout)
+  }, [handleLogout])
 
   const handleEvent = useCallback((payload) => {
     if (!payload || !payload.type) return

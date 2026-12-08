@@ -82,3 +82,51 @@ it('does not erase a newer login when an older request returns 401', async () =>
   await expect(pending).rejects.toThrow('expired')
   expect(localStorage.getItem('admin_token')).toBe('new-login')
 })
+
+it('signals expiration of the current user session without clearing admin credentials', async () => {
+  api.setToken('expired-user', { id: 1 })
+  api.setAdminToken('valid-admin')
+  const listener = vi.fn()
+  window.addEventListener(api.USER_AUTH_EXPIRED, listener)
+  try {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('{"detail":"Revoked"}', { status: 401 }))
+    await expect(api.getMe()).rejects.toThrow('Revoked')
+    expect(api.getToken()).toBeNull()
+    expect(api.getStoredUser()).toBeNull()
+    expect(api.getAdminToken()).toBe('valid-admin')
+    expect(listener).toHaveBeenCalledOnce()
+  } finally {
+    window.removeEventListener(api.USER_AUTH_EXPIRED, listener)
+  }
+})
+
+it('ignores an old user session rejection after a newer login succeeds', async () => {
+  api.setToken('old-user', { id: 1 })
+  let respond!: (response: Response) => void
+  vi.mocked(fetch).mockImplementationOnce(() => new Promise(resolve => { respond = resolve }))
+  const listener = vi.fn()
+  window.addEventListener(api.USER_AUTH_EXPIRED, listener)
+  try {
+    const pending = api.getMe()
+    api.setToken('new-user', { id: 2 })
+    respond(new Response('{"detail":"Expired"}', { status: 401 }))
+    await expect(pending).rejects.toThrow('Expired')
+    expect(api.getToken()).toBe('new-user')
+    expect(api.getStoredUser()).toEqual({ id: 2 })
+    expect(listener).not.toHaveBeenCalled()
+  } finally {
+    window.removeEventListener(api.USER_AUTH_EXPIRED, listener)
+  }
+})
+
+it('does not signal a session expiration for an unauthenticated login failure', async () => {
+  const listener = vi.fn()
+  window.addEventListener(api.USER_AUTH_EXPIRED, listener)
+  try {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('{"detail":"Invalid credentials"}', { status: 401 }))
+    await expect(api.login({ username: 'missing', password: 'invalid' })).rejects.toThrow('Invalid credentials')
+    expect(listener).not.toHaveBeenCalled()
+  } finally {
+    window.removeEventListener(api.USER_AUTH_EXPIRED, listener)
+  }
+})
