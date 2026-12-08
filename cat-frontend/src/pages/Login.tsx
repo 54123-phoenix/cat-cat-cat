@@ -172,7 +172,7 @@ export default function Login({ onLogin }) {
               )}
 
               <button type="submit" disabled={loading} className="btn btn-primary w-full min-h-12 text-base font-semibold shadow-card hover:shadow-card-hover">
-                {loading ? '处理中…' : mode === 'login' ? '登录社区' : '完成注册'}
+                {loading ? '处理中…' : mode === 'login' ? '登录' : '完成注册'}
               </button>
             </form>
 

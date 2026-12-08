@@ -41,6 +41,11 @@ export default function Layout() {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [celebration, setCelebration] = useState(null)
   const [isDark, setIsDark] = useState(() => (document.documentElement.dataset.theme || getStoredTheme()) === 'dark')
+  const [isDesktop, setIsDesktop] = useState(() => (
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 1024px)').matches
+      : true
+  ))
   const user = useUserStore()
   const navigate = useNavigate()
   const location = useLocation()
@@ -120,6 +125,15 @@ export default function Layout() {
   }, [revision, navigate])
 
   useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
+    const media = window.matchMedia('(min-width: 1024px)')
+    const syncDesktop = () => setIsDesktop(media.matches)
+    syncDesktop()
+    media.addEventListener('change', syncDesktop)
+    return () => media.removeEventListener('change', syncDesktop)
+  }, [])
+
+  useEffect(() => {
     const syncTheme = () => setIsDark(document.documentElement.dataset.theme === 'dark')
     syncTheme()
     const observer = new MutationObserver(syncTheme)
@@ -179,11 +193,13 @@ export default function Layout() {
       <a href="#main-content" className="skip-link">
         跳到主要内容
       </a>
-      <DesktopNav
-        onOpenSearch={() => setPaletteOpen(true)}
-        onOpenMore={() => setSidebarOpen(true)}
-        onLogout={handleLogout}
-      />
+      {isDesktop && (
+        <DesktopNav
+          onOpenSearch={() => setPaletteOpen(true)}
+          onOpenMore={() => setSidebarOpen(true)}
+          onLogout={handleLogout}
+        />
+      )}
       <div className="app-column">
       <header className="app-header">
         <button

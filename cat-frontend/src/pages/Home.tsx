@@ -126,7 +126,9 @@ export default function Home() {
       <header className="home-welcome hero-fudan-surface rounded-2xl p-5 sm:p-7">
         <div className="home-welcome-copy min-w-0 space-y-2.5">
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-sm font-medium text-white/85">{greeting()}{data.profile?.nickname ? `，${data.profile.nickname}` : ''}</span>
+            <span className="text-sm font-medium text-white/85">
+              {greeting()}{data.profile?.nickname && <>，<span>{data.profile.nickname}</span></>}
+            </span>
             {cats.length > 0 && (
               <span className="inline-flex items-center rounded-full border border-white/20 bg-white/12 px-2.5 py-0.5 font-medium text-white font-specimen">
                 {cats.length} 只建档
