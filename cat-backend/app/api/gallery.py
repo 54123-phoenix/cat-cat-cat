@@ -37,14 +37,14 @@ def get_gallery(
     location: Optional[str] = None,
     db: Session = Depends(get_db),
 ):
-    cat_query = db.query(CatImage).join(Cat, CatImage.cat_id == Cat.id)
+    cat_query = db.query(CatImage, Cat.name).join(Cat, CatImage.cat_id == Cat.id)
     if color:
         cat_query = cat_query.filter(Cat.color.ilike(f"%{color}%"))
     if location:
         cat_query = cat_query.filter(Cat.location.ilike(f"%{location}%"))
     cat_rows = cat_query.order_by(CatImage.created_at.desc()).all()
 
-    sighting_query = db.query(Sighting).join(Cat, Sighting.cat_id == Cat.id).filter(Sighting.status == "approved")
+    sighting_query = db.query(Sighting, Cat.name).join(Cat, Sighting.cat_id == Cat.id).filter(Sighting.status == "approved")
     if color:
         sighting_query = sighting_query.filter(Cat.color.ilike(f"%{color}%"))
     if location:
@@ -52,21 +52,21 @@ def get_gallery(
     sighting_rows = sighting_query.filter(Sighting.image_path.isnot(None)).order_by(Sighting.created_at.desc()).all()
 
     items = []
-    for img in cat_rows:
+    for img, cat_name in cat_rows:
         items.append({
             "id": img.id,
             "image_path": img.image_path,
             "cat_id": img.cat_id,
-            "cat_name": img.cat.name if img.cat else None,
+            "cat_name": cat_name,
             "type": "cat",
             "created_at": img.created_at,
         })
-    for s in sighting_rows:
+    for s, cat_name in sighting_rows:
         items.append({
             "id": s.id,
             "image_path": s.image_path,
             "cat_id": s.cat_id,
-            "cat_name": s.cat.name if s.cat else None,
+            "cat_name": cat_name,
             "type": "sighting",
             "created_at": s.created_at,
         })

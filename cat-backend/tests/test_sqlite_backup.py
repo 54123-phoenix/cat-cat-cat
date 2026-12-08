@@ -1,4 +1,5 @@
 import importlib.util
+from contextlib import closing
 from pathlib import Path
 import sqlite3
 import shutil
@@ -28,6 +29,21 @@ def test_snapshot_includes_live_wal_and_restores_into_disposable_copy(tmp_path):
         with sqlite3.connect(restored) as verify:
             assert verify.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
             assert verify.execute('SELECT * FROM evidence').fetchall() == [(1, 'committed in WAL')]
+
+
+def test_snapshot_refuses_to_overwrite_existing_backup_by_default(tmp_path):
+    source = tmp_path / 'live.db'
+    destination = tmp_path / 'backup.db'
+    for path, value in ((source, 'current'), (destination, 'archived')):
+        with closing(sqlite3.connect(path)) as conn, conn:
+            conn.execute('CREATE TABLE evidence (value TEXT)')
+            conn.execute('INSERT INTO evidence VALUES (?)', (value,))
+    original_backup = destination.read_bytes()
+
+    with pytest.raises(ValueError, match='Refusing to overwrite'):
+        backup.snapshot(source, destination)
+
+    assert destination.read_bytes() == original_backup
 
 
 def test_powershell_wrappers_backup_and_restore_only_disposable_project(tmp_path):

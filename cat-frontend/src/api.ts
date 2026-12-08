@@ -40,6 +40,7 @@ function clearAdminToken() {
 }
 
 export const ADMIN_AUTH_EXPIRED = 'cat:admin-auth-expired'
+export const USER_AUTH_EXPIRED = 'cat:user-auth-expired'
 type AuthContext = 'user' | 'admin' | 'none'
 
 export class ApiError extends Error {
@@ -87,6 +88,7 @@ async function request(url: string, options: RequestInit = {}, auth: AuthContext
         window.dispatchEvent(new Event(ADMIN_AUTH_EXPIRED))
       } else if (auth === 'user' && getToken() === token) {
         clearToken()
+        if (token) window.dispatchEvent(new Event(USER_AUTH_EXPIRED))
       }
     }
     if (!res.ok) {

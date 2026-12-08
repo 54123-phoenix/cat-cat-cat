@@ -9,10 +9,11 @@ def snapshot(source: Path, destination: Path, *, replace: bool = False):
     source, destination = source.resolve(), destination.resolve()
     if not source.is_file():
         raise ValueError(f'Database not found: {source}')
-    if source == destination:
-        raise ValueError('Source and destination must differ')
-    if destination.exists() and not replace:
-        raise ValueError(f'Refusing to overwrite: {destination}')
+    if destination.exists():
+        if source.samefile(destination):
+            raise ValueError('Source and destination must differ')
+        if not replace:
+            raise ValueError(f'Refusing to overwrite: {destination}')
     destination.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(source.as_uri() + '?mode=ro', uri=True)) as src:
         with closing(sqlite3.connect(destination)) as dest, dest:

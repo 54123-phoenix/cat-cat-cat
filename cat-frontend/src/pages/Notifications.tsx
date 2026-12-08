@@ -16,16 +16,20 @@ const TYPE_ICONS = {
 export default function Notifications() {
   const { revision } = useLiveData()
   const [notifications, setNotifications] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [retry, setRetry] = useState(0)
 
   useEffect(() => {
     let cancelled = false
     getNotifications({ limit: 50 })
-      .then((data) => { if (!cancelled) setNotifications(Array.isArray(data) ? data : []) })
-      .catch(console.error)
-      .finally(() => { if (!cancelled) setLoading(false) })
+      .then((data) => {
+        if (cancelled) return
+        setNotifications(Array.isArray(data) ? data : [])
+        setLoadState('ready')
+      })
+      .catch(() => { if (!cancelled) setLoadState('error') })
     return () => { cancelled = true }
-  }, [revision])
+  }, [revision, retry])
 
   async function handleMarkRead(id) {
     try {
@@ -51,7 +55,7 @@ export default function Notifications() {
     <div className="min-h-screen bg-warm-50">
       <PageHeader
         title="通知"
-        subtitle={unreadCount > 0 ? `${unreadCount} 条未读` : '全部已读'}
+        subtitle={loadState === 'ready' ? (unreadCount > 0 ? `${unreadCount} 条未读` : '全部已读') : undefined}
         action={unreadCount > 0 ? (
           <button onClick={handleMarkAllRead} className="text-xs text-primary font-medium flex items-center gap-1">
             <CheckCheck className="w-3.5 h-3.5" />
@@ -61,11 +65,22 @@ export default function Notifications() {
       />
 
       <div className="p-4 space-y-2">
-        {loading ? (
-          <div className="space-y-2">
-            {[1, 2, 3].map((i) => <div key={i} className="h-16 skeleton" />)}
+        {loadState === 'loading' && (
+          <div role="status" className="space-y-2">
+            <span className={notifications.length ? 'text-sm text-text-secondary' : 'sr-only'}>正在加载通知…</span>
+            {notifications.length === 0 && [1, 2, 3].map((i) => <div key={i} className="h-16 skeleton" />)}
           </div>
-        ) : notifications.length > 0 ? (
+        )}
+        {loadState === 'error' && (
+          <EmptyState
+            title="通知加载失败"
+            onRetry={() => {
+              setLoadState('loading')
+              setRetry(value => value + 1)
+            }}
+          />
+        )}
+        {notifications.length > 0 ? (
           notifications.map((n) => {
             const IconComp = TYPE_ICONS[n.type] || Heart
             return (
@@ -87,7 +102,7 @@ export default function Notifications() {
             </div>
           )
           })
-        ) : (
+        ) : loadState === 'ready' && (
           <EmptyState
             icon={MessageCircle}
             title="还没有通知"
