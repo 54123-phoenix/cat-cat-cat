@@ -19,7 +19,7 @@ class SnapshotTests(unittest.TestCase):
             os.link(source, alias)
 
             result = subprocess.run(
-                [sys.executable, str(Path(__file__).with_name('sqlite_backup.py')),
+                [sys.executable, str(Path(__file__).resolve().parents[2] / 'scripts' / 'sqlite_backup.py'),
                  str(source), str(alias), '--replace'],
                 capture_output=True, text=True, timeout=5,
             )
