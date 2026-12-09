@@ -1,7 +1,5 @@
 import { useState } from 'react'
 import { X, Download, Link2, Share2 } from 'lucide-react'
-import html2canvas from 'html2canvas'
-import { toPng } from 'html-to-image'
 
 interface ShareSheetProps {
   posterRef: React.RefObject<HTMLDivElement>
@@ -15,6 +13,7 @@ export default function ShareSheet({ posterRef, onClose, shareUrl }: ShareSheetP
   async function handleSave() {
     if (!posterRef.current) return
     try {
+      const { default: html2canvas } = await import('html2canvas')
       const canvas = await html2canvas(posterRef.current, {
         scale: 2,
         useCORS: true,
@@ -31,6 +30,7 @@ export default function ShareSheet({ posterRef, onClose, shareUrl }: ShareSheetP
       link.click()
     } catch {
       try {
+        const { toPng } = await import('html-to-image')
         const dataUrl = await toPng(posterRef.current, {
           pixelRatio: 2,
           // The clone includes logical insets too; reset both so it stays inside the SVG.

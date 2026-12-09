@@ -35,6 +35,19 @@ const sourceLabels: Record<string, string> = {
 
 const nowMs = () => performance.now()
 
+function formatObservedAt(value?: string) {
+  if (!value) return ''
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) return ''
+  return parsed.toLocaleString('zh-CN', {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+}
+
 function actionIcon(type: string) {
   if (type === 'open_cat') return Cat
   if (type === 'start_route') return RouteIcon
@@ -236,14 +249,24 @@ export default function CatIntel() {
                               数据溯源依据
                             </p>
                             <div className="grid gap-2 sm:grid-cols-2">
-                              {message.result.evidence.map((item, index) => (
-                                <div key={`${item.label}-${index}`} className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface-2/80 px-3 py-2 text-xs">
-                                  <span className="font-medium text-text">{item.label}</span>
-                                  <span className="shrink-0 rounded-md bg-surface-1 px-1.5 py-0.5 text-[11px] text-text-secondary border border-border">
-                                    {sourceLabels[item.source] || item.source}
-                                  </span>
-                                </div>
-                              ))}
+                              {message.result.evidence.map((item, index) => {
+                                const observedLabel = formatObservedAt(item.observed_at)
+                                return (
+                                  <div key={`${item.label}-${index}`} className="flex items-start justify-between gap-2 rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs">
+                                    <div className="min-w-0 space-y-0.5">
+                                      <p className="font-medium text-text">{item.label}</p>
+                                      {observedLabel && (
+                                        <p className="font-specimen text-[11px] text-text-secondary">
+                                          最近观测 {observedLabel}
+                                        </p>
+                                      )}
+                                    </div>
+                                    <span className="shrink-0 rounded-md bg-surface-1 px-1.5 py-0.5 text-[11px] text-text-secondary border border-border">
+                                      {sourceLabels[item.source] || item.source}
+                                    </span>
+                                  </div>
+                                )
+                              })}
                             </div>
                           </div>
                         )}

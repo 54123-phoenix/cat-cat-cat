@@ -1,7 +1,7 @@
 import json
 from typing import List
 
-from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, File, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, UploadFile, File, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -31,8 +31,8 @@ async def _save_images(files: List[UploadFile]) -> List[str]:
 def list_posts(
     topic: str = "all",
     keyword: str = None,
-    skip: int = 0,
-    limit: int = 20,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=200),
     db: Session = Depends(get_db),
     user: User = Depends(require_auth),
 ):

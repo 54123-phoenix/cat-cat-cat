@@ -138,7 +138,7 @@ export default function Home() {
               <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/12 px-2.5 py-0.5 font-medium text-white font-specimen">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" aria-hidden="true" />
                 <Cpu className="h-3 w-3 text-white/85" aria-hidden="true" />
-                端侧识别就绪 · {refCount}
+                视觉引擎就绪 · {refCount}
               </span>
             )}
           </div>

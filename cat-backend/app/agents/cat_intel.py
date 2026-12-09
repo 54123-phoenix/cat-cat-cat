@@ -8,7 +8,11 @@ from app.agents.schemas import CatIntelAction, CatIntelEvidence, CatIntelRequest
 
 
 GENERIC_LIMITATION = "建议基于近期社区观测，不代表猫的实时位置，也不能保证一定遇见。"
-LOCATION_HINTS = ("光草", "光华楼", "文图", "理图", "北区", "南区", "食堂", "三教", "四教", "五教", "六教", "相辉堂", "燕园", "曦园")
+LOCATION_HINTS = (
+    "图书馆草坪", "图书馆门口", "图书馆", "光华楼", "光草", "文图", "理图",
+    "一食堂", "二食堂", "旦苑", "食堂", "教学楼", "宿舍区",
+    "北区", "南区", "三教", "四教", "五教", "六教", "相辉堂", "燕园", "曦园",
+)
 
 
 def answer_cat_intel(db: Session, request: CatIntelRequest) -> CatIntelResponse:

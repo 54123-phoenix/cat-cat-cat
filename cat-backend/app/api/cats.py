@@ -24,7 +24,12 @@ def _cat_audit_snapshot(cat):
 
 
 @router.get("", response_model=schemas.PaginatedCatsResponse)
-def list_cats(location: Optional[str] = None, skip: int = 0, limit: int = 200, db: Session = Depends(get_db)):
+def list_cats(
+    location: Optional[str] = None,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(200, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
     total = crud.count_cats(db, location=location)
     items = crud.get_cats(db, location=location, skip=skip, limit=limit)
     has_more = (skip + limit) < total

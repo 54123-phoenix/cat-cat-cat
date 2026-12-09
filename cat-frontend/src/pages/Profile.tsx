@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useLiveData } from '../hooks/useLiveData'
 import { useNavigate } from 'react-router-dom'
-import { User, Award, MapPin, Cat, PawPrint, Heart, Sparkles, Camera, Compass, CheckCircle2, ShieldCheck, Pencil } from 'lucide-react'
+import { User, Award, MapPin, Cat, PawPrint, Heart, Sparkles, Camera, Compass, CheckCircle2, ShieldCheck, Pencil, RefreshCw } from 'lucide-react'
 import CatCard from '../components/CatCard'
 import BadgeCard from '../components/BadgeCard'
 import EmptyState from '../components/EmptyState'
 import ThemeSwitcher from '../components/ThemeSwitcher'
-import { getUserProfile, getCats, getFollowedCats, getStoredUser, setStoredUser, getMyStats, getCollectibles, updateUserProfile, uploadUserAvatar } from '../api'
+import { getUserProfile, getCats, getFollowedCats, getEncounteredCatIds, getStoredUser, setStoredUser, getMyStats, getCollectibles, updateUserProfile, uploadUserAvatar } from '../api'
 import { BADGE_DISPLAY } from '../constants/badges'
 import StreakBadge from '../components/StreakBadge'
 import ContributionTitles from '../components/ContributionTitles'
@@ -17,12 +17,15 @@ export default function Profile() {
   const { revision } = useLiveData()
   const [user, setUser] = useState(null)
   const [cats, setCats] = useState([])
+  const [encounteredIds, setEncounteredIds] = useState<number[] | null>(null)
   const [followedCats, setFollowedCats] = useState([])
   const [badges, setBadges] = useState([])
   const [myStats, setMyStats] = useState(null)
   const [collectibles, setCollectibles] = useState<Collectible[]>([])
   const [loading, setLoading] = useState(true)
   const [authError, setAuthError] = useState(false)
+  const [loadError, setLoadError] = useState('')
+  const [attempt, setAttempt] = useState(0)
   const [editingProfile, setEditingProfile] = useState(false)
   const [draftNickname, setDraftNickname] = useState('')
   const [avatarFile, setAvatarFile] = useState(null)
@@ -39,14 +42,16 @@ export default function Profile() {
       setLoading(false)
       return undefined
     }
+    setLoadError('')
     Promise.all([
       getUserProfile(),
-      getCats(),
+      getCats().catch(() => []),
       getFollowedCats().catch(() => []),
       getMyStats().catch(() => null),
       getCollectibles().catch(() => ({ collectibles: [], total: 0 })),
+      getEncounteredCatIds().catch(() => null),
     ])
-      .then(([userData, catsData, followedData, statsData, collData]) => {
+      .then(([userData, catsData, followedData, statsData, collData, encounteredData]) => {
         if (cancelled) return
         setUser(userData)
         setCats(Array.isArray(catsData) ? catsData : [])
@@ -54,16 +59,19 @@ export default function Profile() {
         setBadges(userData.badges || [])
         setMyStats(statsData)
         setCollectibles(collData.collectibles || [])
+        setEncounteredIds(Array.isArray(encounteredData) ? encounteredData : null)
       })
       .catch((err) => {
         if (cancelled) return
-        if (err.message?.includes('401') || err.message?.includes('Not authenticated')) {
+        if (err.status === 401 || err.message?.includes('401') || err.message?.includes('Not authenticated')) {
           setAuthError(true)
+        } else {
+          setLoadError(err?.message || '个人资料暂时无法加载，请稍后重试。')
         }
       })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [revision])
+  }, [revision, attempt])
 
   useEffect(() => {
     return () => {
@@ -159,6 +167,7 @@ export default function Profile() {
     )
   }
 
+  const encounteredCount = encounteredIds !== null ? encounteredIds.length : null
   const earnedBadges = badges.filter((b) => b.earned)
   const badgeStats = user?.stats || {}
   const totalBadges = badgeStats.total_badges || 12
@@ -182,13 +191,27 @@ export default function Profile() {
 
   return (
     <div className="space-y-5">
+      {loadError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface-2 p-4 text-sm text-text">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => setAttempt((value) => value + 1)}
+            className="btn btn-ghost min-h-11 shrink-0 gap-1.5"
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            重试加载
+          </button>
+        </div>
+      )}
       {/* User Info */}
       <div className="card p-0 overflow-hidden relative">
         <button
+          type="button"
           onClick={openProfileEditor}
-          className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-xs font-semibold text-primary shadow-e1"
+          className="absolute right-3 top-3 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-surface-1 px-3.5 text-xs font-semibold text-primary shadow-card border border-border"
         >
-          <Pencil className="h-3.5 w-3.5" />
+          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
           编辑资料
         </button>
         <div className="h-28 bg-gradient-to-r from-primary to-primary-hover rounded-b-3xl" />
@@ -206,9 +229,13 @@ export default function Profile() {
                 {user?.nickname || '猫猫爱好者'}
               </h2>
               <p className="text-text-secondary text-sm">
-                {cats.length > 0
-                  ? `已经认识了 ${cats.length} 只校园猫猫`
-                  : '还没有认识的猫猫'}
+                {encounteredCount !== null
+                  ? cats.length > 0
+                    ? `已相遇 ${encounteredCount} / ${cats.length} 只校园猫猫`
+                    : `已相遇 ${encounteredCount} 只校园猫猫`
+                  : cats.length > 0
+                    ? `校园图鉴共收录 ${cats.length} 只猫猫`
+                    : '还没有认识的猫猫'}
               </p>
               {myStats && (
                 <div className="mt-1.5">
@@ -285,7 +312,7 @@ export default function Profile() {
           </div>
 
           {profileMessage && (
-            <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-600">{profileMessage}</p>
+            <p className="rounded-xl border border-danger bg-surface-2 px-3 py-2 text-xs font-medium text-danger">{profileMessage}</p>
           )}
 
           <button
@@ -312,7 +339,7 @@ export default function Profile() {
           </h3>
           <div className="grid grid-cols-2 gap-2">
             {collectibles.map((c) => (
-              <div key={c.id} className="rounded-xl border border-amber-100 bg-gradient-to-br from-amber-50/50 to-white p-3">
+              <div key={c.id} className="rounded-xl border border-border bg-surface-2 p-3">
                 <div className="text-2xl text-center mb-1">{c.emoji || '🎁'}</div>
                 <div className="text-xs font-medium text-center text-text">{c.display_name}</div>
                 <div className="text-[10px] text-text-secondary text-center mt-0.5">
@@ -382,8 +409,9 @@ export default function Profile() {
       {/* Badge Wall */}
       <div className="space-y-3">
         <button
+          type="button"
           onClick={() => navigate('/badges')}
-          className="w-full flex items-center justify-between"
+          className="w-full min-h-11 flex items-center justify-between rounded-xl px-1 hover:bg-surface-2 transition-colors"
         >
           <h3 className="text-lg font-bold text-text flex items-center gap-2">
             <Award className="w-5 h-5 text-primary" />
@@ -409,8 +437,9 @@ export default function Profile() {
             })}
             {earnedBadges.length > 8 && (
               <button
+                type="button"
                 onClick={() => navigate('/badges')}
-                className="flex-shrink-0 w-16 h-16 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center text-xs text-gray-400 font-medium"
+                className="flex-shrink-0 w-16 h-16 rounded-xl bg-surface-2 border border-border flex items-center justify-center text-xs text-text-secondary font-medium"
               >
                 +{earnedBadges.length - 8}
               </button>

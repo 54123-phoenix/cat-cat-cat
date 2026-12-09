@@ -83,7 +83,7 @@ export default function CommandPalette({ isOpen, onClose, isDark, onToggleTheme 
   const quickActions = useMemo<QuickAction[]>(() => {
     const go = (path: string) => () => { onClose(); navigate(path) }
     const base: QuickAction[] = [
-      { id: 'scan', label: '拍照识猫', hint: '端侧视觉识别与核对', icon: Camera, run: go('/scan') },
+      { id: 'scan', label: '拍照识猫', hint: '本地视觉识别与核对', icon: Camera, run: go('/scan') },
       { id: 'intel', label: '猫情报 Agent', hint: '询问猫猫去向与路线', icon: Bot, run: go('/intel') },
       { id: 'collection', label: '猫猫图鉴', hint: '浏览全部校园猫档案', icon: BookOpen, run: go('/collection') },
       { id: 'map', label: '猫猫地图', hint: '查看校园活跃点位', icon: MapPin, run: go('/map') },

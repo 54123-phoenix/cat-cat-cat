@@ -1,6 +1,6 @@
 import uuid
 from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Request
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query, Request
 from sqlalchemy.orm import Session
 from pydantic import ValidationError
 
@@ -18,7 +18,15 @@ router = APIRouter(prefix="/api/sightings", tags=["sightings"])
 
 
 @router.get("", response_model=schemas.PaginatedSightingsResponse)
-def list_sightings(cat_id: Optional[int] = None, status: str = "approved", skip: int = 0, limit: int = 20, mine: bool = False, db: Session = Depends(get_db), user=Depends(optional_auth)):
+def list_sightings(
+    cat_id: Optional[int] = None,
+    status: str = "approved",
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=200),
+    mine: bool = False,
+    db: Session = Depends(get_db),
+    user=Depends(optional_auth),
+):
     if status not in {"approved", "pending", "rejected", "all"}:
         raise HTTPException(status_code=400, detail="Invalid sighting status")
     if mine and user is None:

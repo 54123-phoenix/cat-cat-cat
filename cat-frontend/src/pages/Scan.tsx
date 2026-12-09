@@ -357,7 +357,7 @@ export default function Scan() {
             <div className="flex items-center gap-2 font-medium text-text">
               <span className={`h-2 w-2 shrink-0 rounded-full ${modelReady ? 'bg-success' : 'bg-warning'}`} aria-hidden="true" />
               <Cpu className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-              <span>{modelReady ? '本地端侧视觉引擎就绪' : '视觉模型未就绪（可提交人工线索）'}</span>
+              <span>{modelReady ? '本地视觉引擎就绪' : '视觉模型未就绪（可提交人工线索）'}</span>
             </div>
             <span className="font-specimen text-text-secondary">
               {modelReady ? `YOLOv8m → DINOv3 → FAISS · ${refCatCount} 只参考库` : '降级模式'}
@@ -413,7 +413,7 @@ export default function Scan() {
                     <div aria-hidden="true" className="scan-beam motion-reduce:hidden" />
                     <div className="absolute bottom-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-2 rounded-full bg-[#0B162C]/85 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-sm border border-white/15">
                       <span className="h-2 w-2 rounded-full bg-[#8AB7FF] animate-pulse" aria-hidden="true" />
-                      <span>端侧推理中</span>
+                      <span>本地模型推理中</span>
                       <span className="font-specimen text-white/80">{liveSeconds.toFixed(1)}s</span>
                     </div>
                   </>
@@ -438,7 +438,7 @@ export default function Scan() {
             <div className="border-t border-border pt-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-sm font-semibold text-text">手边没有猫照？点样例体验真实端侧识别</p>
+                  <p className="text-sm font-semibold text-text">手边没有猫照？点样例体验真实视觉识别</p>
                   <p className="text-xs text-text-secondary mt-0.5">载入真实校园档案照，走完整 YOLO + DINOv3 + FAISS 推理流程</p>
                 </div>
                 <span className="rounded-full bg-primary-light px-2.5 py-0.5 text-xs font-semibold text-primary">路演快捷体验</span>
@@ -507,7 +507,7 @@ export default function Scan() {
                     {savedSighting ? '已提交，待审核' : '识别结果，尚未提交'}
                   </span>
                   {elapsedMs !== null && (
-                    <span className="font-specimen text-xs text-text-muted">端侧推理 {(elapsedMs / 1000).toFixed(2)}s</span>
+                    <span className="font-specimen text-xs text-text-muted">推理耗时 {(elapsedMs / 1000).toFixed(2)}s</span>
                   )}
                 </div>
 

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { Menu, Bell, Sun, Moon, Search } from 'lucide-react'
@@ -8,7 +8,8 @@ import DesktopNav from './DesktopNav'
 import Sidebar from './Sidebar'
 import CommandPalette from './CommandPalette'
 import Toast, { toast } from './Toast'
-import CelebrationOverlay from './CelebrationOverlay'
+
+const CelebrationOverlay = lazy(() => import('./CelebrationOverlay'))
 import { useEventStream, type StreamEvent } from '../hooks/useEventStream'
 import { LiveDataContext } from '../hooks/useLiveData'
 import { ApiError, getUserProfile, getToken, clearToken, setToken, USER_AUTH_EXPIRED } from '../api'
@@ -283,10 +284,12 @@ export default function Layout() {
       />
       <Toast />
       {celebration && (
-        <CelebrationOverlay
-          badgeName={celebration.name}
-          onClose={() => setCelebration(null)}
-        />
+        <Suspense fallback={null}>
+          <CelebrationOverlay
+            badgeName={celebration.name}
+            onClose={() => setCelebration(null)}
+          />
+        </Suspense>
       )}
     </div>
     </LiveDataContext.Provider>
