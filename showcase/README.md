@@ -1,14 +1,16 @@
-# 界面截图来源说明
+# 决赛实机展示与截图来源
 
-当前展示截图更新于 **2026-12**，基于主干提交 `be7657f`（复旦蓝 `#0E419C` 主视觉与性能优化版），使用本机无头 Chromium 访问真实运行的 Vite + FastAPI + 隔离演示 SQLite 服务生成，未替换或伪造后端响应：
+2026-12-11 更新。新版界面由 Playwright 在 1920×1080 视口访问真实 Vite + FastAPI 服务捕获，使用独立演示库和校验通过的多图参考快照。未替换识别响应或 Agent 回复。
 
-- `login.png`：`/login` 桌面端双栏品牌登录页（含自绘吉祥物）
-- `scan.png`：`/scan` 拍照识猫入口（展示本地视觉引擎状态、三步引导与 10 MB 上传限制）
-- `intel.png` / `intel-dark.png`：`/intel` 猫情报 Agent 亮色与暗色实机问答页（展示已核查社区观测、最近观测时间与 `16ms` 本地引擎回退）
-- `routes.png`：`/routes` 校园寻猫路线推荐页
-- `badges.png`：`/badges` 勋章护照与进度展示页
+| 文件 | 内容 |
+|---|---|
+| `cat-detail-gallery.png` | 饺子（id=46）的 7 图照片墙与猫猫护照 |
+| `community-multi.png` | 饺子的三图社区帖、段誉联动与同学互动 |
+| `intel-finals.png` | 猫情报 Agent 的真实回复、已审核观测来源和最近观测时间 |
+| `index.html` | 本轮实机截图展示页与视频入口 |
 
-说明：
-1. 为严守图片版权合规，公开展示截图均仅截取自研界面与自绘吉祥物，不向公开 Git 仓库分发第三方未授权校园猫原图。
-2. `showcase/img/` 与 `showcase/avatars/` 保留为隔离容器与推理验收脚本（`scripts/verify_docker_runtime.py`）的既有测试夹具。
-3. 小程序 Tab 图标来自 Lucide，对应许可保存在 `cat-miniprogram/src/assets/LICENSE-lucide`。
+[75 秒决赛 Demo：静音口播版 / 轻音乐版](https://github.com/54123-phoenix/cat-cat-cat/releases/tag/v2026.12.13-finals-demo) · [分镜与复现说明](../docs/DEMO_SCRIPT.md)
+
+新增展示素材来自项目本地校园实拍源图，经方向校正后缩到长边 1600px；截图仅用于本次项目与决赛展示。仓库不包含校园原图库、运行数据库、参考向量或本地密钥。照护、偶遇、评论与点赞为演示种子记录，不是医疗证明或真实事件审计。
+
+`login.png`、`scan.png`、`intel.png`、`intel-dark.png`、`routes.png`、`badges.png` 保留为上一轮复旦蓝界面记录。`img/` 与 `avatars/` 保留为 `scripts/verify_docker_runtime.py` 的既有推理验收夹具。小程序 Tab 图标的 Lucide 许可仍位于 `cat-miniprogram/src/assets/LICENSE-lucide`。

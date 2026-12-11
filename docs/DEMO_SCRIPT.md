@@ -1,5 +1,43 @@
 # 演示脚本
 
+## 决赛压轴视频（2026-12-11 更新，75 秒）
+
+成片入口：[静音口播版与轻音乐版](https://github.com/54123-phoenix/cat-cat-cat/releases/tag/v2026.12.13-finals-demo)。建议放在决赛 PPT Slide 9 之后、谢谢聆听之前。视频没有解说人声，讲者现场口播。
+
+| 时间 | 真实演示内容 |
+|---|---|
+| 00:00–00:11 | 校园猫实拍相册轮转，停在饺子（id=46，北区橘白） |
+| 00:11–00:26 | 留出查询图进入 `/scan`，真实推理、双图核对、确认提交与偶遇纪念卡 |
+| 00:26–00:40 | `/cats/46` 性格故事、7 图照片墙、展开的 3 条健康记录与偶遇时间线；命令面板检索段誉 |
+| 00:40–00:55 | `/map` 校园点位热度视图与 `/intel` 猫情报，显示已审核记录和最近观测时间 |
+| 00:55–01:06 | `/community` 饺子三图帖与段誉互动；首页「今日任务与猫缘签」内真实抽取猫签 |
+| 01:06–01:15 | 实拍群像与「技术克制可靠 · 相遇真实温柔」尾帧 |
+
+### 数据与复现边界
+
+饺子新增 6 张参考图，与原图合计 7 张；卡卡新增 5 张，与原图合计 6 张。全库参考图从 92 张增加到 103 张。`1ebd1de9_148826_6.jpg` 是留出查询图，不能导入 `cat_images` 或设为头像。照片先做 EXIF 方向校正，再缩到长边 1600px；猫的 `id`、`reference_id` 和 `name` 保持不变。
+
+参考 [scripts/prepare_demo_db.py](../scripts/prepare_demo_db.py) 的 `--help` 配置源库、源图目录、隔离输出和演示账户口令。脚本需要本地源图库；Git 仓库不携带运行数据库、批量猫图、模型或参考向量。演示照护、偶遇和社区数据是用于复现界面的种子记录，不是医疗证明或真实事件审计。
+
+```powershell
+# 在仓库根目录执行；输入用于这次本地演示的口令，不提交到 Git。
+$env:DEMO_PASSWORD = Read-Host 'Demo account password'
+$env:REVIEW_PASSWORD = Read-Host 'Reviewer account password'
+python scripts/prepare_demo_db.py --source-db '<备份路径>/cat_community.db' --out-dir '<演示目录>'
+```
+
+默认从仓库的 `artifacts/campus/source-audit/archive-images/uploads/cats/` 读取本地源图，可用 `--archive-dir` 覆盖。`--assets-only` 仅准备照片，`--database-only` 仅构建数据库；完整重建后再做快照，不在正在录制的服务下改库。
+
+修改 `cat_images` 后必须重建快照，不能继续使用旧向量清单。隔离环境设置 `DATABASE_URL`、`UPLOAD_DIR`，清空 `REFERENCE_STORE`，执行官方 `cat-backend/scripts/build_reference_snapshot.py --output <new-snapshot-directory>`；确认快照校验通过后，将 `REFERENCE_DIR` 指向新输出目录。常规本地主库先备份数据库与参考库，再通过官方托管参考库机制重建、发布。流程见 [REFERENCE_LIBRARY.md](REFERENCE_LIBRARY.md)。
+
+录制使用 1920×1080 Playwright viewport，预先登录和授权定位，`set_input_files` 传图，避免系统文件选择框。健康明细默认折叠，须点击「查看 3 条健康记录」。本轮展示产品自带的校园点位热度视图，未启用高德在线底图；不拼接假地图、假识别或假 Agent 回复。猫签按用户与校区日期确定，重试不会改变当日结果。
+
+交付为 H.264 High / yuv420p / 1920×1080 / 30fps / faststart，保留静音与低音量音乐两版，并在 16 个关键时间点抽帧检查画面。单张留出查询图成功只证明这次演示链路，不替代校园识别评测。
+
+---
+
+## 现场完整演示（5–8 分钟）
+
 面向评审 / 新成员的 5-8 分钟演示路径。按顺序走，每步标注展示内容、讲解话术与异常兜底。
 
 2026-11-08：本脚本用于本地隔离演示，不表示校园识别、微信真机或服务器发布已验收。前置准备：后端和前端已启动并连接临时数据库；已登录普通用户账号；管理员口令备用；准备有使用依据的演示猫图。若采用测试识别响应，必须明确说明；真实 HTTP 保存也不等于真实模型质量通过。

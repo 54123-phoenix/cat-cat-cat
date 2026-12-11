@@ -29,21 +29,23 @@
 
 ---
 
-## 最新界面预览（复旦蓝主题 · `be7657f`）
+## 决赛 Demo 与多图档案（2026-12-11）
 
-> 截图采自最新主干真实本地运行界面（隔离演示库，无外部地图 Key 回退状态，不含第三方未授权图片），详情见 [showcase/README.md](showcase/README.md)。
+**75 秒实机演示**：从北区橘白「饺子」的跨视角识别，走到猫猫护照、校园点位热度视图、猫情报与社区。
 
-| 登录与品牌主视觉 | 拍照识猫（本地视觉引擎） |
+[观看 / 下载两版 1080p 视频](https://github.com/54123-phoenix/cat-cat-cat/releases/tag/v2026.12.13-finals-demo) · [完整静态展示页](showcase/index.html) · [分镜与复现说明](docs/DEMO_SCRIPT.md)
+
+- **多角度照片墙**：饺子（id=46）保留 7 张同猫照片，卡卡（id=12）保留 6 张；新增素材来自本地校园实拍源图，校正方向后以长边 1600px 用于页面展示。
+- **跨视角核对**：`1ebd1de9_148826_6.jpg` 与 `4581d96c_108968_0.jpg` 留在参考库之外，真实 YOLOv8m + DINOv3 本地引擎均返回 `confirmed`、命中饺子，再由用户双图核对并提交。
+- **照护与共同记忆**：段誉（金橘学长）与饺子的健康记录、跨时段偶遇和社区互动一并补充；Agent 读取已审核演示观测并显示观测时间。
+
+![饺子的七图照片墙与猫猫护照](showcase/cat-detail-gallery.png)
+
+| 多图社区 | 猫情报 Agent 的观测依据 |
 |---|---|
-| ![登录页](showcase/login.png) | ![拍照识猫](showcase/scan.png) |
+| ![北区饺子的多图社区帖](showcase/community-multi.png) | ![带观测时间的猫情报实机回复](showcase/intel-finals.png) |
 
-| 猫情报 Agent（16ms 溯源问答） | 猫情报 Agent（暗色模式） |
-|---|---|
-| ![猫情报](showcase/intel.png) | ![猫情报暗色](showcase/intel-dark.png) |
-
-| 校园寻猫路线 | 勋章护照库 |
-|---|---|
-| ![寻猫路线](showcase/routes.png) | ![勋章护照](showcase/badges.png) |
+截图来自 Playwright 对真实前端和本地后端的录制，未替换识别响应。照护、偶遇与社区种子记录用于演示流程；本次少量留出图识别结果不代表校内总体准确率。视频存放于 Release，数据库、批量原图、参考向量和本地配置不进入 Git。素材范围见 [showcase/README.md](showcase/README.md)，数据构建入口为 [scripts/prepare_demo_db.py](scripts/prepare_demo_db.py)。
 
 ---
 
@@ -229,7 +231,7 @@ showcase/                  # 最新复旦蓝实机界面预览与资源说明
 1. **校内实标验收与阈值切换**：联合复旦猫协采集跨时段、多光照、带人工核对的校园真实标注集，按场次隔离验收后将 `letterbox224` 切换为业务默认。
 2. **校园伴学智能体拓展**：接入复旦课表与校园时空上下文，拓展课间寻猫路线与校园生活问答能力（见 [tasks/agent_student_schedule_task.md](tasks/agent_student_schedule_task.md)）。
 3. **微信小程序正式发布与轻量化**：完成正式 AppID、HTTPS 合法域名及真机地图定位验收，探索视觉模型蒸馏与量化以进一步降低推理延迟。
-4. **数据与版权合规**：仓库不分发任何第三方校园猫原图；公开实验严格遵循 `Cat Individual Images v1 (CC BY 4.0)` 与 `AFHQ (CC BY-NC 4.0)` 协议。
+4. **数据与素材范围**：仓库保留经确认用于决赛展示的实机截图，不分发校园照片原图库、运行数据库或参考向量；公开实验严格遵循 `Cat Individual Images v1 (CC BY 4.0)` 与 `AFHQ (CC BY-NC 4.0)` 协议。
 
 ---
 
