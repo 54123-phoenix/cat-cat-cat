@@ -1,53 +1,58 @@
-# 团队协作流程
+# 团队与协作流程
 
-## 提交后即时看效果
+**队伍名称**：`Team echomind`（复旦大学未来智造智能体大赛）  
+**团队成员**：韩奥博 · 胡圣航 · 张语菲 · 史沐凡 · 李柏慷
 
-### 方式一：微信开发者工具（推荐，最即时）
+---
 
-```bash
-# 1. 在 cat-miniprogram 目录启动 watch 模式
-cd cat-miniprogram
-npm run dev:weapp
-# → 每次保存代码自动编译，模拟器即时刷新
+## 自动化验证（GitHub Actions 7 项 CI 门禁）
 
-# 2. 微信开发者工具 → 导入项目
-#    目录：cat-miniprogram/dist/weapp
-#    AppID：测试号（或正式 AppID）
+每次推送 `main` 或发起 Pull Request 后自动运行 7 个独立门禁：
 
-# 3. 点顶部"预览" → 生成二维码 → 队友微信扫码
-```
+- `build-web`：资产完整性检查 + TypeScript + 182 项 Vitest + ESLint + Vite 构建
+- `build-miniprogram`：资源校验 + TypeScript + 14 项单元测试 + Taro 微信小程序编译
+- `check-backend`：Python 语法编译 + 473+ 项 pytest 回归与参考库流程验证
+- `browser-smoke`：Playwright 真实浏览器端到端冒烟与参考库交互验收
+- `redis-runtime`：原生 Redis + 4 进程独立 API SSE 跨进程广播验收
+- `docker-runtime`：Docker API / Nginx 镜像构建与新卷恢复验收
+- `inference-runtime`：完整 CPU 视觉推理镜像与真实模型权重恢复验收
 
-### 方式二：GitHub Actions 自动构建
+---
 
-推送代码后自动验证。3 个 CI 任务：
-- `build-web` → React 前端构建
-- `build-miniprogram` → Taro 小程序编译
-- `check-backend` → Python 语法检查
+## 本地协作与实时预览
 
-构建产物可在 Actions → 对应 job → Artifacts 下载。
-
-### 方式三：Web 版 Docker 预览
-
-```bash
-docker compose up -d
-# 前端 http://localhost:5173
-# 后端 http://localhost:8000/docs
-```
-
-Vite HMR 即时刷新，改代码自动生效。
-
-## 队友加入
+### 1. 克隆与安装
 
 ```bash
 git clone https://github.com/54123-phoenix/cat-cat-cat.git
 cd cat-cat-cat
+git lfs pull
 
-# 前端（React Web）
-cd cat-frontend && npm install
+# 后端（Python 3.11）
+cd cat-backend && python -m venv .venv && python -m pip install -r requirements-dev.txt
 
-# 小程序
-cd cat-miniprogram && npm install
+# Web 前端（Node.js 24）
+cd ../cat-frontend && npm ci
 
-# 后端
-cd cat-backend && pip install -r requirements.txt
+# 微信小程序（Taro 4）
+cd ../cat-miniprogram && npm ci
 ```
+
+### 2. 微信小程序真机预览
+
+```bash
+cd cat-miniprogram
+npm run dev:weapp
+```
+
+使用微信开发者工具导入 `cat-miniprogram/dist/weapp`，点击顶部「预览」即可扫码体验。
+
+### 3. Docker Compose 联调
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+# Web: http://localhost   API Docs: http://localhost:8000/docs
+```
+
+更多分支与 PR 协作约定见 [docs/PR_WORKFLOW.md](docs/PR_WORKFLOW.md)。
